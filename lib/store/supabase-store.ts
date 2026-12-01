@@ -304,20 +304,24 @@ export function createSupabaseStore(client: SupabaseClient): Store {
         if (error) return failure(error);
         return stored(Array.isArray(data) && data.length > 0);
       },
-      retag(userId, ids, fields) {
-        if (ids.length === 0) return Promise.resolve(stored(undefined));
-        return done(
-          client
-            .from("transactions")
-            .update({
-              category_id: fields.category_id,
-              merchant: fields.merchant,
-              recurrence: fields.recurrence,
-              ...(fields.recurrence === "once" ? { ends_on: null } : {}),
-            })
-            .in("id", ids)
-            .eq("user_id", userId)
-        );
+      async retag(userId, ids, fields) {
+        // One PATCH URL carries every id, so send them in chunks.
+        for (let i = 0; i < ids.length; i += 100) {
+          const result = await done(
+            client
+              .from("transactions")
+              .update({
+                category_id: fields.category_id,
+                merchant: fields.merchant,
+                recurrence: fields.recurrence,
+                ...(fields.recurrence === "once" ? { ends_on: null } : {}),
+              })
+              .in("id", ids.slice(i, i + 100))
+              .eq("user_id", userId)
+          );
+          if (!result.ok) return result;
+        }
+        return stored(undefined);
       },
       remove(userId, id) {
         return done(

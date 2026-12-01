@@ -16,6 +16,7 @@ import {
 } from "@/lib/utils/transaction-input";
 import { stored, type TransactionRecord } from "@/lib/store/types";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
+import { logAndFail } from "@/lib/utils/errors";
 import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { fail, failStore, ok, PAGES, type Store, type WriteResult } from "./write";
 
@@ -73,7 +74,10 @@ export async function updateTransaction(
 
   if (before.value) {
     const kept = await keepSeriesTogether(store, userId, before.value, validated.fields);
-    if (!kept.ok) return failStore("updateTransaction", kept.error, MESSAGES);
+    // The row itself saved, so don't report the edit as failed over this.
+    if (!kept.ok) {
+      logAndFail("updateTransaction retag", kept.error.kind === "failed" ? kept.error.cause : kept.error);
+    }
   }
 
   return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
