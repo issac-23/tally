@@ -117,4 +117,10 @@ describe("editing the newest row of a series", () => {
     expect(result.ok).toBe(true);
     expect(data.transactions.every((t) => !t.ends_on)).toBe(true);
   });
+
+  it("leaves earlier rows repeating when the newest becomes a one-off", async () => {
+    const { store, data } = seed();
+    await updateTransaction(store, USER, "t3", { ...fields("Netflix"), recurrence: "once" });
+    expect(data.transactions.map((t) => t.recurrence)).toEqual(["monthly", "monthly", "once"]);
+  });
 });

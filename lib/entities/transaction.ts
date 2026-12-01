@@ -109,6 +109,9 @@ async function keepSeriesTogether(
 ) {
   const unchanged = stored(undefined);
   if (before.recurrence === "once") return unchanged;
+  // Cancelling is what Stop repeating is for; a one-off edit shouldn't
+  // rewrite the earlier rows' history.
+  if (after.recurrence === "once") return unchanged;
 
   const afterKey = seriesKey({
     recurrence: after.recurrence,
