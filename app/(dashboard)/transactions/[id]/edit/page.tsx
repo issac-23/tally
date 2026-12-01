@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { resolveSession, viewerTimeZone } from "@/lib/session";
 import { today as todayIn } from "@/lib/utils/calendar";
-import { recurrenceOption } from "@/lib/utils/recurrence";
+import { recurrenceOption, recurringSeries, seriesKey } from "@/lib/utils/recurrence";
 import { RepeatControl } from "@/components/forms/repeat-control";
 import { orThrow } from "@/lib/store/types";
 import { ExpenseForm } from "@/components/forms/expense-form";
@@ -40,6 +40,15 @@ export default async function EditTransactionPage({
   const endedOn =
     transaction.ends_on && transaction.ends_on <= today ? transaction.ends_on : null;
 
+  // Only the row that stands for its series can be stopped; an end date on an
+  // older row is ignored. No asOf, so a stopped newest row can still be resumed.
+  let standsForSeries = false;
+  if (repeats) {
+    const recurring = orThrow(await store.transactions.listRecurring());
+    const rows = recurring.filter((t) => seriesKey(t) === seriesKey(transaction));
+    standsForSeries = recurringSeries(rows)[0]?.id === transaction.id;
+  }
+
   return (
     <main className="px-6 py-10">
       <div className="max-w-md mx-auto space-y-8">
@@ -65,7 +74,7 @@ export default async function EditTransactionPage({
             categories={categories}
             transaction={transaction}
           />
-          {repeats && <RepeatControl id={transaction.id} endedOn={endedOn} />}
+          {standsForSeries && <RepeatControl id={transaction.id} endedOn={endedOn} />}
         </div>
       </div>
     </main>
