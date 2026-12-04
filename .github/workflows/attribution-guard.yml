@@ -1,0 +1,38 @@
+# Fails a PR whose title, body, commit messages or commit identities carry AI
+# attribution. See scripts/check-attribution.mjs for the exact shapes matched.
+name: attribution-guard
+
+on:
+  # Deliberately unfiltered by base branch, for the same reason as codeql.yml:
+  # a filter leaves stacked PRs waiting on a check that never runs.
+  # `edited` so fixing the title or body re-runs the check.
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guard:
+    name: no AI attribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # Checks out the PR's merge commit; only the script is used from it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Title, body and messages are attacker-controlled, so they are only
+      # ever written to files, never interpolated into a script.
+      - name: Fetch PR and commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$REPO/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          gh api --paginate --slurp "repos/$REPO/pulls/$PR_NUMBER/commits" > "$RUNNER_TEMP/commits.json"
+
+      - name: Check for AI attribution
+        run: node scripts/check-attribution.mjs "$RUNNER_TEMP/pr.json" "$RUNNER_TEMP/commits.json"
