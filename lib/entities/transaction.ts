@@ -167,7 +167,7 @@ async function keepStopOnDelete(store: Store, userId: string, id: string) {
     (t) => t.id !== id && seriesKey(t) === seriesKey(row.value!)
   );
   // An end date left on an older row isn't the series' stop.
-  if (recurringSeries([row.value, ...others])[0].id !== id) return stored(undefined);
+  if (recurringSeries([row.value, ...others])[0]?.id !== id) return stored(undefined);
   return carryEnd(store, userId, end, recurringSeries(others)[0]);
 }
 
