@@ -78,6 +78,10 @@ export async function updateTransaction(
     if (!kept.ok) {
       logAndFail("updateTransaction retag", kept.error.kind === "failed" ? kept.error.cause : kept.error);
     }
+    const stop = await keepStopOnRedate(store, userId, before.value, validated.fields);
+    if (!stop.ok) {
+      logAndFail("updateTransaction carry stop", stop.error.kind === "failed" ? stop.error.cause : stop.error);
+    }
   }
 
   return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
@@ -89,6 +93,11 @@ export async function deleteTransaction(
   id: string
 ): Promise<WriteResult> {
   if (!id) return fail("Missing transaction id.");
+
+  // Before removing, so a failed remove leaves the end date on an older row,
+  // where it does nothing.
+  const kept = await keepStopOnDelete(store, userId, id);
+  if (!kept.ok) logAndFail("deleteTransaction carry stop", kept.error.kind === "failed" ? kept.error.cause : kept.error);
 
   const removed = await store.transactions.remove(userId, id);
   if (!removed.ok) return failStore("deleteTransaction", removed.error);
@@ -134,6 +143,57 @@ async function keepSeriesTogether(
 
   const earlier = members.filter((t) => t.id !== before.id).map((t) => t.id);
   return store.transactions.retag(userId, earlier, after);
+}
+
+/**
+ * A stop lives on the newest row of its series, so when that row goes away or
+ * moves, the stop moves to the row that now stands for the series. Not when
+ * that row is dated after the end day: logging it again resumes it.
+ */
+async function carryEnd(store: Store, userId: string, day: string, to: TransactionRecord | undefined) {
+  if (!to || day < to.date) return stored(false);
+  return store.transactions.setEndsOn(userId, to.id, day);
+}
+
+async function keepStopOnDelete(store: Store, userId: string, id: string) {
+  const row = await store.transactions.get(userId, id);
+  if (!row.ok || !row.value) return row;
+  const end = row.value.ends_on;
+  if (!end || row.value.recurrence === "once") return stored(undefined);
+
+  const recurring = await store.transactions.listRecurring();
+  if (!recurring.ok) return recurring;
+  const others = recurring.value.filter(
+    (t) => t.id !== id && seriesKey(t) === seriesKey(row.value!)
+  );
+  // An end date left on an older row isn't the series' stop.
+  if (recurringSeries([row.value, ...others])[0].id !== id) return stored(undefined);
+  return carryEnd(store, userId, end, recurringSeries(others)[0]);
+}
+
+async function keepStopOnRedate(
+  store: Store,
+  userId: string,
+  before: TransactionRecord,
+  after: TransactionFields
+) {
+  const unchanged = stored(undefined);
+  if (before.recurrence === "once" || after.recurrence === "once") return unchanged;
+  if (before.date === after.date) return unchanged;
+
+  const recurring = await store.transactions.listRecurring();
+  if (!recurring.ok) return recurring;
+  const members = recurring.value.filter((t) => seriesKey(t) === seriesKey(after));
+  const now = recurringSeries(members)[0];
+  // Which row stood for the series before the date moved, in the new key.
+  const was = recurringSeries(
+    members.map((t) => (t.id === before.id ? { ...t, date: before.date } : t))
+  )[0];
+  if (!now || !was?.ends_on || was.id === now.id) return unchanged;
+
+  const carried = await carryEnd(store, userId, was.ends_on, now);
+  if (!carried.ok || !carried.value) return carried;
+  return store.transactions.setEndsOn(userId, was.id, null);
 }
 
 /**
