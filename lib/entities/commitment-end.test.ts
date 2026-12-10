@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createMemoryStore, type MemoryData } from "@/lib/store/memory-store";
 import { recurringMonthlyTotal } from "@/lib/utils/recurrence";
-import { resumeRecurring, stopRecurring, updateTransaction } from "./transaction";
+import { deleteTransaction, resumeRecurring, stopRecurring, updateTransaction } from "./transaction";
 import type { Store } from "./write";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -122,5 +122,105 @@ describe("editing the newest row of a series", () => {
     const { store, data } = seed();
     await updateTransaction(store, USER, "t3", { ...fields("Netflix"), recurrence: "once" });
     expect(data.transactions.map((t) => t.recurrence)).toEqual(["monthly", "monthly", "once"]);
+  });
+});
+
+// A stop lives on the newest row of its series only. Ways that could go wrong
+// once that row changes:
+// - deleting the stopped newest row hands "newest" to an older row with no
+//   end date, so the commitment counts again
+// - deleting a stopped row that is the only row: nothing to carry to, the
+//   delete must still go through
+// - deleting a row that was never stopped must not invent an end date
+// - an end date left on an older row (a stop that was since resumed by a
+//   later row) must not be carried onto the resumed series on delete
+// - re-dating the stopped newest row before a sibling: the sibling becomes
+//   newest with no end date (carry to t2, clear t3)
+// - re-dating a sibling to between the stopped row's date and the end day:
+//   same thing from the other side (carry to t2, clear t3)
+// - re-dating a sibling past the end day means it kept happening, which
+//   resumes the series by design: must NOT carry
+// - editing only the amount of the stopped newest row must move nothing
+// - a carried end date must still be on or after its row's date
+//   (transactions_ends_on_check), or the store refuses it
+describe("keeping a stop when the newest row changes", () => {
+  const STOP = "2026-11-27";
+  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
+  const endsOnOrAfterDate = (data: MemoryData) =>
+    data.transactions.every((t) => !t.ends_on || t.ends_on >= t.date);
+
+  it("carries the stop to the next row when the stopped newest row is deleted", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await deleteTransaction(store, USER, "t3");
+    expect(result.ok).toBe(true);
+    expect(ends(data)).toEqual([["t1", null], ["t2", STOP]]);
+    expect(endsOnOrAfterDate(data)).toBe(true);
+    expect(await monthly(store, "2026-11-26")).toBe(15);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("still deletes a stopped row that was the only one", async () => {
+    const { store, data } = seed();
+    data.transactions.splice(0, 2);
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await deleteTransaction(store, USER, "t3");
+    expect(result.ok).toBe(true);
+    expect(data.transactions).toHaveLength(0);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("adds no end date when a row that was never stopped is deleted", async () => {
+    const { store, data } = seed();
+    await deleteTransaction(store, USER, "t3");
+    expect(ends(data)).toEqual([["t1", null], ["t2", null]]);
+    expect(await monthly(store, STOP)).toBe(15);
+  });
+
+  it("doesn't carry an end date left on an older row onto the series", async () => {
+    const { store, data } = seed();
+    // t2 was stopped, then t3 was logged after it, so the series counts.
+    data.transactions[1].ends_on = STOP;
+    expect(await monthly(store, STOP)).toBe(15);
+    await deleteTransaction(store, USER, "t2");
+    expect(ends(data)).toEqual([["t1", null], ["t3", null]]);
+    expect(await monthly(store, STOP)).toBe(15);
+  });
+
+  it("carries the stop when the stopped newest row is re-dated before a sibling", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "t3", { ...fields("Netflix"), date: "2026-09-15" });
+    expect(result.ok).toBe(true);
+    expect(ends(data)).toEqual([["t1", null], ["t2", STOP], ["t3", null]]);
+    expect(endsOnOrAfterDate(data)).toBe(true);
+    expect(await monthly(store, "2026-11-26")).toBe(15);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("carries the stop when a sibling is re-dated between the stopped row and the end day", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "t2", { ...fields("Netflix"), date: "2026-11-15" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", STOP], ["t3", null]]);
+    expect(endsOnOrAfterDate(data)).toBe(true);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("lets a sibling re-dated past the end day resume the series", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "t2", { ...fields("Netflix"), date: "2026-12-01" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP]]);
+    expect(await monthly(store, "2026-12-05")).toBe(15);
+  });
+
+  it("moves nothing when only the amount of the stopped row changes", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "t3", { ...fields("Netflix"), amount: 20 });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP]]);
+    expect(await monthly(store, STOP)).toBe(0);
+    expect(await monthly(store, "2026-11-26")).toBe(20);
   });
 });
