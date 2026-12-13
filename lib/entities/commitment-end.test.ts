@@ -115,7 +115,10 @@ describe("editing the newest row of a series", () => {
     await stopRecurring(store, USER, "t3", "2026-11-27");
     const result = await updateTransaction(store, USER, "t3", { ...fields("Netflix"), recurrence: "once" });
     expect(result.ok).toBe(true);
-    expect(data.transactions.every((t) => !t.ends_on)).toBe(true);
+    // The one-off's own end goes; the stop stays with the series on t2.
+    expect(data.transactions.map((t) => [t.id, t.ends_on ?? null])).toEqual([
+      ["t1", null], ["t2", "2026-11-27"], ["t3", null],
+    ]);
   });
 
   it("leaves earlier rows repeating when the newest becomes a one-off", async () => {
@@ -141,6 +144,10 @@ describe("editing the newest row of a series", () => {
 // - re-dating a sibling past the end day means it kept happening, which
 //   resumes the series by design: must NOT carry
 // - editing only the amount of the stopped newest row must move nothing
+// - turning the stopped newest row into a one-off clears its own end date, so
+//   the series reopens unless the stop moves to the next row
+// - turning an older row into a one-off must not carry an end date left on it
+// - turning a never-stopped newest row into a one-off must not invent one
 // - a carried end date must still be on or after its row's date
 //   (transactions_ends_on_check), or the store refuses it
 describe("keeping a stop when the newest row changes", () => {
@@ -222,6 +229,32 @@ describe("keeping a stop when the newest row changes", () => {
     expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP]]);
     expect(await monthly(store, STOP)).toBe(0);
     expect(await monthly(store, "2026-11-26")).toBe(20);
+  });
+
+  it("keeps the series stopped when the stopped newest row becomes a one-off", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "t3", { ...fields("Netflix"), recurrence: "once" });
+    expect(result.ok).toBe(true);
+    expect(ends(data)).toEqual([["t1", null], ["t2", STOP], ["t3", null]]);
+    expect(endsOnOrAfterDate(data)).toBe(true);
+    expect(await monthly(store, "2026-11-26")).toBe(15);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("doesn't carry an end date left on an older row that becomes a one-off", async () => {
+    const { store, data } = seed();
+    data.transactions[1].ends_on = STOP;
+    await updateTransaction(store, USER, "t2", { ...fields("Netflix"), date: "2026-10-01", recurrence: "once" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null]]);
+    expect(await monthly(store, STOP)).toBe(15);
+  });
+
+  it("adds no end date when a never-stopped newest row becomes a one-off", async () => {
+    const { store, data } = seed();
+    await updateTransaction(store, USER, "t3", { ...fields("Netflix"), recurrence: "once" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null]]);
+    expect(await monthly(store, STOP)).toBe(15);
   });
 });
 
