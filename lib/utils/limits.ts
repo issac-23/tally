@@ -54,6 +54,13 @@ export function tooLongMessage(what: string, max: number): string {
 export const MAX_TRANSACTIONS = 10_000;
 export const MAX_INCOME_SOURCES = 50;
 export const MAX_CATEGORIES = 100;
+/**
+ * Migration 010. One budget per category already holds a user to the presets
+ * plus their own categories (10 + MAX_CATEGORIES), and the cap sits well
+ * above that: the upsert that changes a budget fires the insert trigger too,
+ * so a cap at the real maximum would refuse every edit once it was reached.
+ */
+export const MAX_BUDGETS = 200;
 
 export function rowLimitMessage(max: number, what: string): string {
   return `You've reached the limit of ${max.toLocaleString("en-US")} ${what}.`;

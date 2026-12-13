@@ -8,8 +8,10 @@
  *  - a category name is unique per user, compared exactly (not case-folded);
  *  - each user has at most MAX_TRANSACTIONS / MAX_INCOME_SOURCES /
  *    MAX_CATEGORIES rows, checked before anything else on an insert;
- *  - an expense can only use a preset or the writer's own category, and
- *    deleting a category leaves its expenses uncategorised;
+ *  - an expense or a budget can only use a preset or the writer's own
+ *    category; deleting a category leaves its expenses uncategorised and
+ *    deletes its budget;
+ *  - one budget per category per user, and at most MAX_BUDGETS;
  *  - the amount, length, date-order and recurrence CHECKs;
  *  - a write for someone other than the signed-in user is refused, the way
  *    row-level security refuses it;
@@ -26,6 +28,7 @@ import type { IncomeFields, IncomeSource } from "@/lib/utils/income";
 import { INCOME_RECURRENCE_OPTIONS } from "@/lib/utils/income";
 import {
   MAX_AMOUNT,
+  MAX_BUDGETS,
   MAX_CATEGORIES,
   MAX_DESCRIPTION_LENGTH,
   MAX_INCOME_NAME_LENGTH,
@@ -40,7 +43,9 @@ import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
   storeFailed,
+  type BudgetRecord,
   type CategoryRecord,
+  type CategoryRef,
   type ProfileRecord,
   type Store,
   type StoreResult,
@@ -84,6 +89,14 @@ export interface IncomeSourceRow {
   created_at: string;
 }
 
+export interface BudgetRow {
+  id: string;
+  user_id: string;
+  category_id: string;
+  amount: number;
+  created_at: string;
+}
+
 // No monthly_salary: the app reads income from income_sources now.
 export interface ProfileRow {
   id: string;
@@ -98,6 +111,8 @@ export interface MemoryData {
   categories: CategoryRow[];
   transactions: TransactionRow[];
   incomeSources: IncomeSourceRow[];
+  /** Absent reads as none, so seeds written before 010 still load. */
+  budgets?: BudgetRow[];
 }
 
 export interface MemoryOptions {
@@ -195,9 +210,15 @@ export function createMemoryStore(options: MemoryOptions): Store {
     };
   }
 
+  /** A joined category. The embed goes through RLS too: one the viewer can't see is null. */
+  function categoryRef(id: string | null): CategoryRef | null {
+    const category = data.categories.find((c) => c.id === id);
+    return category && visibleCategory(category)
+      ? { id: category.id, name: category.name, icon: category.icon, color: category.color }
+      : null;
+  }
+
   function transactionRecord(t: TransactionRow): TransactionRecord {
-    // The embed goes through RLS too: a category the viewer can't see is null.
-    const category = data.categories.find((c) => c.id === t.category_id);
     return {
       id: t.id,
       amount: t.amount,
@@ -207,16 +228,14 @@ export function createMemoryStore(options: MemoryOptions): Store {
       recurrence: t.recurrence,
       ends_on: t.ends_on ?? null,
       category_id: t.category_id,
-      category:
-        category && visibleCategory(category)
-          ? {
-              id: category.id,
-              name: category.name,
-              icon: category.icon,
-              color: category.color,
-            }
-          : null,
+      category: categoryRef(t.category_id),
     };
+  }
+
+  const budgetRows = (): BudgetRow[] => (data.budgets ??= []);
+
+  function budgetRecord(b: BudgetRow): BudgetRecord {
+    return { id: b.id, category_id: b.category_id, amount: b.amount, category: categoryRef(b.category_id) };
   }
 
   const mine = <T extends { user_id: string }>(rows: T[]) =>
@@ -227,7 +246,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
       ? a.date < b.date ? 1 : -1
       : a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0;
 
-  /** transactions_category_ownership: a preset, or one of the writer's own. */
+  /** transactions_ and budgets_category_ownership: a preset, or one of the writer's own. */
   function categoryUsable(userId: string, categoryId: string | null): boolean {
     if (categoryId === null) return true;
     const category = data.categories.find((c) => c.id === categoryId);
@@ -407,6 +426,54 @@ export function createMemoryStore(options: MemoryOptions): Store {
           for (const t of data.transactions) {
             if (t.category_id && !live.has(t.category_id)) t.category_id = null;
           }
+          // ON DELETE CASCADE on budgets.category_id.
+          data.budgets = budgetRows().filter((b) => live.has(b.category_id));
+          return stored(undefined);
+        }),
+    },
+
+    budgets: {
+      list: () =>
+        read(() =>
+          mine(budgetRows())
+            .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0))
+            .map(budgetRecord)
+        ),
+
+      set: (userId, categoryId, amount) =>
+        write(userId, () => {
+          // Triggers fire in name order: ownership, then the row cap, then the
+          // CHECK. The upsert fires the insert trigger even when it updates,
+          // so the cap is checked on every set (see migration 010).
+          if (!categoryUsable(userId, categoryId)) {
+            return storeFailed({ kind: "category-unavailable" });
+          }
+          const rows = mine(budgetRows());
+          if (rows.length >= MAX_BUDGETS) return rowLimit();
+          // numeric(12, 2) rounds the value before the CHECK sees it.
+          const value = cents(amount);
+          if (!(value > 0 && value <= MAX_AMOUNT)) return violates("budgets_amount_range");
+          // unique (user_id, category_id): on conflict, update the amount.
+          const existing = rows.find((b) => b.category_id === categoryId);
+          if (existing) {
+            existing.amount = value;
+          } else {
+            budgetRows().push({
+              id: `mem-bud-${++sequence}`,
+              user_id: userId,
+              category_id: categoryId,
+              amount: value,
+              created_at: createdNow(),
+            });
+          }
+          return stored(undefined);
+        }),
+
+      remove: (userId, categoryId) =>
+        write(userId, () => {
+          data.budgets = budgetRows().filter(
+            (b) => !(b.category_id === categoryId && b.user_id === userId)
+          );
           return stored(undefined);
         }),
     },

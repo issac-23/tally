@@ -25,7 +25,8 @@
  * adapter in production, the in-memory one in tests and dev fixtures.
  */
 
-import type { Store, TransactionRecord } from "@/lib/store/types";
+import { storeFailed, type Store, type TransactionRecord } from "@/lib/store/types";
+import { budgetUsage, type BudgetUsage } from "@/lib/utils/budgets";
 import type { RunwayInfo } from "@/types";
 import {
   groupByCategory,
@@ -77,6 +78,8 @@ export interface FinancialPicture {
   merchantSlices: Slice[];
   periodComparison: PeriodComparison;
   recent: TransactionRecord[];
+  /** This calendar month against each budget, worst first. Empty when there are none or they can't be read. */
+  budgets: BudgetUsage[];
 }
 
 export type FinancialPictureResult =
@@ -103,7 +106,7 @@ export async function loadFinancialPicture(
     return { status: "needs-onboarding" };
   }
 
-  const [income, recurring, window, recent] = await Promise.all([
+  const [income, recurring, window, recent, budgets] = await Promise.all([
     // Every source, not just the ones paying right now — a raise that starts
     // in three months still belongs in the projection.
     store.incomeSources.list(),
@@ -114,6 +117,9 @@ export async function loadFinancialPicture(
     // One read covers every window: the 30-day figures are a subset of it.
     store.transactions.listSince(daysAgo(now, COMPARISON_WINDOW_DAYS, timeZone)),
     store.transactions.listRecent(RECENT_COUNT),
+    // Budgets are extra: a failed read, even a thrown one, costs the panel
+    // and nothing else, unlike the reads above.
+    store.budgets.list().catch((cause: unknown) => storeFailed({ kind: "failed", cause })),
   ]);
 
   if (!income.ok || !recurring.ok || !window.ok || !recent.ok) {
@@ -126,6 +132,10 @@ export async function loadFinancialPicture(
   const incomeSources = income.value;
   const recurringRows = recurring.value;
   const windowRows = window.value;
+
+  // Null is the budgets table not existing yet, which is not a failure.
+  if (!budgets.ok) console.error("loadFinancialPicture budgets failed:", budgets.error);
+  const budgetRows = budgets.ok ? budgets.value ?? [] : [];
 
   const spendingStart = daysAgo(now, SPENDING_WINDOW_DAYS, timeZone);
   const last30 = windowRows.filter((t) => t.date >= spendingStart);
@@ -156,6 +166,9 @@ export async function loadFinancialPicture(
       merchantSlices: groupByMerchant(last30),
       periodComparison: comparePeriods(windowRows, now, timeZone),
       recent: recent.value,
+      // The calendar month's 1st is never more than 60 days back, so the
+      // window covers it.
+      budgets: budgetUsage(budgetRows, windowRows, now, timeZone),
     },
   };
 }

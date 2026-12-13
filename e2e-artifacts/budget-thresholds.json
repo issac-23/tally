@@ -1,0 +1,89 @@
+{
+  "budgets": [
+    {
+      "budget": 20,
+      "categoryId": "cat-fun",
+      "color": "#111111",
+      "icon": "tag",
+      "level": "over",
+      "name": "Entertainment",
+      "ratio": 1.0005,
+      "spent": 20.01
+    },
+    {
+      "budget": 50,
+      "categoryId": "cat-transport",
+      "color": "#111111",
+      "icon": "tag",
+      "level": "warning",
+      "name": "Transport",
+      "ratio": 1,
+      "spent": 50
+    },
+    {
+      "budget": 100,
+      "categoryId": "cat-groceries",
+      "color": "#111111",
+      "icon": "tag",
+      "level": "warning",
+      "name": "Groceries",
+      "ratio": 0.8,
+      "spent": 80
+    },
+    {
+      "budget": 100,
+      "categoryId": "cat-food",
+      "color": "#111111",
+      "icon": "tag",
+      "level": "ok",
+      "name": "Food",
+      "ratio": 0.7999,
+      "spent": 79.99
+    },
+    {
+      "budget": 33.33,
+      "categoryId": "cat-pets",
+      "color": "#111111",
+      "icon": "tag",
+      "level": "ok",
+      "name": "Pets",
+      "ratio": 0,
+      "spent": 0
+    }
+  ],
+  "month": "2026-02",
+  "now": "2026-03-01T05:00:00.000Z",
+  "rule": {
+    "ok": "below 80%",
+    "over": "above 100%",
+    "warning": "80% up to and including 100%"
+  },
+  "sameBudgetsInUtc": [
+    {
+      "level": "ok",
+      "name": "Food",
+      "spent": 7
+    },
+    {
+      "level": "ok",
+      "name": "Entertainment",
+      "spent": 0
+    },
+    {
+      "level": "ok",
+      "name": "Groceries",
+      "spent": 0
+    },
+    {
+      "level": "ok",
+      "name": "Pets",
+      "spent": 0
+    },
+    {
+      "level": "ok",
+      "name": "Transport",
+      "spent": 0
+    }
+  ],
+  "timeZone": "America/Los_Angeles"
+}
