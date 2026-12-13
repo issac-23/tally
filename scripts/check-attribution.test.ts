@@ -161,9 +161,10 @@ describe("findAttribution", () => {
 
   it("flags a PR opened via a GitHub App, not null or absent", () => {
     const base = { pr: pr(), commits: [] };
-    expect(wheres(findAttribution({ ...base, issue: { performed_via_github_app: { slug: "x" } } }))).toEqual([
+    expect(wheres(findAttribution({ ...base, issue: { performed_via_github_app: { slug: T.toLowerCase() } } }))).toEqual([
       "pr opened via app",
     ]);
+    expect(findAttribution({ ...base, issue: { performed_via_github_app: { slug: "some-other-app" } } })).toEqual([]);
     expect(findAttribution({ ...base, issue: { performed_via_github_app: null } })).toEqual([]);
     expect(findAttribution({ ...base, issue: {} })).toEqual([]);
     expect(findAttribution(base)).toEqual([]);
@@ -190,7 +191,7 @@ describe("check-attribution CLI", () => {
     const out = run(dirty, commits);
     expect(out.status).toBe(1);
     expect(out.stdout).toContain("pr body");
-    expect(run(clean, commits, file("issue-app.json", { performed_via_github_app: { slug: "x" } })).status).toBe(1);
+    expect(run(clean, commits, file("issue-app.json", { performed_via_github_app: { slug: T.toLowerCase() } })).status).toBe(1);
 
     expect(run().status).toBe(2);
     expect(run(clean).status).toBe(2);

@@ -30,7 +30,7 @@ export function findAttribution({ pr, commits, issue = /** @type {any} */ (undef
     ...textViolations("pr body", pr?.body, MESSAGE_RULES),
   ];
   const app = issue?.performed_via_github_app;
-  if (app != null) out.push({ where: "pr opened via app", line: app.slug ?? app.name ?? "unknown app" });
+  if (app != null && IDENTITY.test(`${app.slug ?? ""} ${app.name ?? ""}`)) out.push({ where: "pr opened via app", line: app.slug ?? app.name ?? "unknown app" });
   // gh --paginate --slurp yields an array of pages; a flat array also works.
   const all = commits.flat();
   // The commits endpoint stops at 250, so anything past that was never read.
