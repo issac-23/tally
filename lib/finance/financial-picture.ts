@@ -133,8 +133,10 @@ export async function loadFinancialPicture(
   const recurringRows = recurring.value;
   const windowRows = window.value;
 
-  // Null is the budgets table not existing yet, which is not a failure.
+  // Null is the budgets table not existing yet (010 not applied), which is
+  // not a failure.
   if (!budgets.ok) console.error("loadFinancialPicture budgets failed:", budgets.error);
+  else if (budgets.value === null) console.warn("loadFinancialPicture: no budgets table yet (migration 010).");
   const budgetRows = budgets.ok ? budgets.value ?? [] : [];
 
   const spendingStart = daysAgo(now, SPENDING_WINDOW_DAYS, timeZone);

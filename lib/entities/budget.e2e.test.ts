@@ -83,7 +83,7 @@ function seed(): { store: Store; data: MemoryData } {
     ],
     transactions: [
       // Food: 9.99 + 70.00 in February is 79.99 of 100.
-      spend("2026-01-15", 40, "cat-food", { recurrence: "monthly" }), // shortcut: logged last month, not counted
+      spend("2026-01-15", 40, "cat-food", { recurrence: "monthly" }), // recurring, logged last month: not counted (the known limit in budgetUsage)
       spend("2026-01-31", 500, "cat-food"), // last day of the previous month
       spend("2026-02-01", 9.99, "cat-food"), // first day of this month
       spend("2026-02-28", 70, "cat-food"),
@@ -285,7 +285,10 @@ describe("the dashboard when budgets can't be read", () => {
 
   it("is ready, with no budgets and no error logged, when the table is missing", async () => {
     // 1
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { healthy, result } = await withBudgets(async () => stored(null));
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
     expect(healthy.budgets).toHaveLength(1);
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
