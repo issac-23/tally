@@ -1,0 +1,26 @@
+date,kind,name,amount
+2027-01-30,charge,Iron Gym,45.00
+2027-01-31,charge,Landlord,1850.00
+2027-02-02,income,Rental income,900.00
+2027-02-04,charge,HelloFresh,69.99
+2027-02-05,charge,Amazon,14.99
+2027-02-05,charge,City Water,90.15
+2027-02-06,charge,Iron Gym,45.00
+2027-02-10,charge,Amazon,139.00
+2027-02-12,charge,Storage unit,120.00
+2027-02-12,income,Paycheck,2450.50
+2027-02-13,charge,Iron Gym,45.00
+2027-02-14,charge,DMV,210.00
+2027-02-14,charge,Recurring expense,250.00
+2027-02-15,income,Acme retainer,1500.00
+2027-02-20,charge,Iron Gym,45.00
+2027-02-22,income,New job,5200.00
+2027-02-25,charge,Utilities,75.50
+2027-02-26,income,Paycheck,2450.50
+2027-02-27,charge,Iron Gym,45.00
+2027-02-28,charge,Allstate,1200.00
+2027-02-28,charge,Landlord,1850.00
+2027-02-28,charge,Verizon,65.00
+total,charge,,6159.63
+total,income,,12501.00
+total,net,,6341.37

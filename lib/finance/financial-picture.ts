@@ -45,6 +45,7 @@ import {
 } from "@/lib/utils/projection";
 import { calculateRunway } from "@/lib/utils/runway";
 import { monthlyBurnRate, spendingSummary } from "@/lib/utils/spending";
+import { upcomingRecurring, type UpcomingSummary } from "@/lib/utils/upcoming";
 
 /** How far back the breakdowns and the burn rate look. */
 const SPENDING_WINDOW_DAYS = 30;
@@ -74,6 +75,8 @@ export interface FinancialPicture {
   projectionScale: ProjectionScale;
   spending: { today: number; this_week: number; this_month: number };
   commitments: CommitmentSummary;
+  /** Recurring charges and pay days due in the next 30 days, today included. */
+  upcoming: UpcomingSummary;
   categorySlices: Slice[];
   merchantSlices: Slice[];
   periodComparison: PeriodComparison;
@@ -139,6 +142,7 @@ export async function loadFinancialPicture(
   else if (budgets.value === null) console.warn("loadFinancialPicture: no budgets table yet (migration 010).");
   const budgetRows = budgets.ok ? budgets.value ?? [] : [];
 
+  const todayKey = daysAgo(now, 0, timeZone);
   const spendingStart = daysAgo(now, SPENDING_WINDOW_DAYS, timeZone);
   const last30 = windowRows.filter((t) => t.date >= spendingStart);
 
@@ -163,7 +167,8 @@ export async function loadFinancialPicture(
       runway: calculateRunway(savings, monthly, burnRate),
       projectionScale: projectionScale(projection.depletionMonth),
       spending: spendingSummary(last30, now, timeZone),
-      commitments: commitmentBreakdown(recurringRows, monthly, daysAgo(now, 0, timeZone)),
+      commitments: commitmentBreakdown(recurringRows, monthly, todayKey),
+      upcoming: upcomingRecurring(recurringRows, incomeSources, todayKey, timeZone),
       categorySlices: groupByCategory(last30),
       merchantSlices: groupByMerchant(last30),
       periodComparison: comparePeriods(windowRows, now, timeZone),

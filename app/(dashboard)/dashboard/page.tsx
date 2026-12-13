@@ -7,6 +7,7 @@ import { SavingsProjectionSection } from "@/components/dashboard/savings-project
 import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
 import { BudgetPanel } from "@/components/dashboard/budget-panel";
 import { CommittedPanel } from "@/components/dashboard/committed-panel";
+import { UpcomingPanel } from "@/components/dashboard/upcoming-panel";
 import { TransactionRow } from "@/components/dashboard/transaction-row";
 import { formatCurrency } from "@/lib/utils/format";
 import { loadFinancialPicture } from "@/lib/finance/financial-picture";
@@ -48,6 +49,7 @@ export default async function DashboardPage() {
     projectionScale,
     spending: summary,
     commitments,
+    upcoming,
     categorySlices,
     merchantSlices,
     periodComparison,
@@ -111,6 +113,8 @@ export default async function DashboardPage() {
         <CommittedPanel summary={commitments} />
 
         <BudgetPanel budgets={budgets} />
+
+        <UpcomingPanel summary={upcoming} />
 
         {/* Spending breakdowns side by side */}
         {/* items-start so the shorter card keeps its own height instead of

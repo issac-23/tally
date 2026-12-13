@@ -1,0 +1,163 @@
+{
+  "from": "2027-01-30",
+  "to": "2027-02-28",
+  "charges": 6159.63,
+  "income": 12501,
+  "net": 6341.37,
+  "items": [
+    {
+      "date": "2027-01-30",
+      "kind": "charge",
+      "name": "Iron Gym",
+      "amount": 45,
+      "category": "Fitness"
+    },
+    {
+      "date": "2027-01-31",
+      "kind": "charge",
+      "name": "Landlord",
+      "amount": 1850,
+      "category": "Housing"
+    },
+    {
+      "date": "2027-02-02",
+      "kind": "income",
+      "name": "Rental income",
+      "amount": 900,
+      "category": null
+    },
+    {
+      "date": "2027-02-04",
+      "kind": "charge",
+      "name": "HelloFresh",
+      "amount": 69.99,
+      "category": "Food"
+    },
+    {
+      "date": "2027-02-05",
+      "kind": "charge",
+      "name": "Amazon",
+      "amount": 14.99,
+      "category": "Shopping"
+    },
+    {
+      "date": "2027-02-05",
+      "kind": "charge",
+      "name": "City Water",
+      "amount": 90.15,
+      "category": "Utilities"
+    },
+    {
+      "date": "2027-02-06",
+      "kind": "charge",
+      "name": "Iron Gym",
+      "amount": 45,
+      "category": "Fitness"
+    },
+    {
+      "date": "2027-02-10",
+      "kind": "charge",
+      "name": "Amazon",
+      "amount": 139,
+      "category": "Shopping"
+    },
+    {
+      "date": "2027-02-12",
+      "kind": "charge",
+      "name": "Storage unit",
+      "amount": 120,
+      "category": "Housing"
+    },
+    {
+      "date": "2027-02-12",
+      "kind": "income",
+      "name": "Paycheck",
+      "amount": 2450.5,
+      "category": null
+    },
+    {
+      "date": "2027-02-13",
+      "kind": "charge",
+      "name": "Iron Gym",
+      "amount": 45,
+      "category": "Fitness"
+    },
+    {
+      "date": "2027-02-14",
+      "kind": "charge",
+      "name": "DMV",
+      "amount": 210,
+      "category": "Transport"
+    },
+    {
+      "date": "2027-02-14",
+      "kind": "charge",
+      "name": "Recurring expense",
+      "amount": 250,
+      "category": null
+    },
+    {
+      "date": "2027-02-15",
+      "kind": "income",
+      "name": "Acme retainer",
+      "amount": 1500,
+      "category": null
+    },
+    {
+      "date": "2027-02-20",
+      "kind": "charge",
+      "name": "Iron Gym",
+      "amount": 45,
+      "category": "Fitness"
+    },
+    {
+      "date": "2027-02-22",
+      "kind": "income",
+      "name": "New job",
+      "amount": 5200,
+      "category": null
+    },
+    {
+      "date": "2027-02-25",
+      "kind": "charge",
+      "name": "Utilities",
+      "amount": 75.5,
+      "category": "Utilities"
+    },
+    {
+      "date": "2027-02-26",
+      "kind": "income",
+      "name": "Paycheck",
+      "amount": 2450.5,
+      "category": null
+    },
+    {
+      "date": "2027-02-27",
+      "kind": "charge",
+      "name": "Iron Gym",
+      "amount": 45,
+      "category": "Fitness"
+    },
+    {
+      "date": "2027-02-28",
+      "kind": "charge",
+      "name": "Allstate",
+      "amount": 1200,
+      "category": "Insurance"
+    },
+    {
+      "date": "2027-02-28",
+      "kind": "charge",
+      "name": "Landlord",
+      "amount": 1850,
+      "category": "Housing"
+    },
+    {
+      "date": "2027-02-28",
+      "kind": "charge",
+      "name": "Verizon",
+      "amount": 65,
+      "category": "Utilities"
+    }
+  ]
+}

@@ -9,7 +9,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { IncomeFields, IncomeSource } from "@/lib/utils/income";
+import type { IncomeFields } from "@/lib/utils/income";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
@@ -17,6 +17,7 @@ import {
   type BudgetRecord,
   type CategoryRecord,
   type CategoryRef,
+  type IncomeSourceRecord,
   type ProfileRecord,
   type Store,
   type StoreError,
@@ -429,7 +430,7 @@ function toBudget(row: Row): BudgetRecord {
   };
 }
 
-function toIncomeSource(row: Row): IncomeSource {
+function toIncomeSource(row: Row): IncomeSourceRecord {
   return {
     id: String(row.id),
     name: String(row.name),
@@ -437,6 +438,7 @@ function toIncomeSource(row: Row): IncomeSource {
     recurrence: String(row.recurrence),
     starts_on: text(row.starts_on),
     ends_on: text(row.ends_on),
+    created_at: String(row.created_at),
   };
 }
 
