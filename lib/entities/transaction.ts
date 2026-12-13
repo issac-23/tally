@@ -89,7 +89,10 @@ export async function updateTransaction(
     if (!kept.ok) {
       logAndFail("updateTransaction retag", kept.error.kind === "failed" ? kept.error.cause : kept.error);
     }
-    const stop = await keepStopOnRedate(store, userId, before.value, validated.fields);
+    // A one-off leaves its series, so its stop moves on as on a delete.
+    const stop = validated.fields.recurrence === "once"
+      ? await keepStopOnLeave(store, userId, before.value)
+      : await keepStopOnRedate(store, userId, before.value, validated.fields);
     if (!stop.ok) {
       logAndFail("updateTransaction carry stop", stop.error.kind === "failed" ? stop.error.cause : stop.error);
     }
@@ -169,16 +172,21 @@ async function carryEnd(store: Store, userId: string, day: string, to: Transacti
 async function keepStopOnDelete(store: Store, userId: string, id: string) {
   const row = await store.transactions.get(userId, id);
   if (!row.ok || !row.value) return row;
-  const end = row.value.ends_on;
-  if (!end || row.value.recurrence === "once") return stored(undefined);
+  return keepStopOnLeave(store, userId, row.value);
+}
+
+/** `row` is leaving its series (deleted, or made a one-off), as it was before. */
+async function keepStopOnLeave(store: Store, userId: string, row: TransactionRecord) {
+  const end = row.ends_on;
+  if (!end || row.recurrence === "once") return stored(undefined);
 
   const recurring = await store.transactions.listRecurring();
   if (!recurring.ok) return recurring;
   const others = recurring.value.filter(
-    (t) => t.id !== id && seriesKey(t) === seriesKey(row.value!)
+    (t) => t.id !== row.id && seriesKey(t) === seriesKey(row)
   );
   // An end date left on an older row isn't the series' stop.
-  if (recurringSeries([row.value, ...others])[0]?.id !== id) return stored(undefined);
+  if (recurringSeries([row, ...others])[0]?.id !== row.id) return stored(undefined);
   return carryEnd(store, userId, end, recurringSeries(others)[0]);
 }
 
