@@ -18,7 +18,7 @@ import {
   type Recurrence,
 } from "./recurrence";
 
-interface RecurringRow {
+export interface RecurringRow {
   amount: number | string;
   date: string; // YYYY-MM-DD
   merchant?: string | null;
@@ -95,7 +95,8 @@ export function commitmentBreakdown(
   };
 }
 
-function labelFor(row: RecurringRow): string {
+/** What to call a recurring expense: merchant, else description, else category. */
+export function labelFor(row: RecurringRow): string {
   const merchant = (row.merchant ?? "").trim();
   if (merchant) return merchant;
   const description = (row.description ?? "").trim();

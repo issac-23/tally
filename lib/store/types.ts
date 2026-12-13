@@ -36,6 +36,11 @@ export interface CategoryRecord extends CategoryRef {
   is_preset: boolean;
 }
 
+/** An income source, with when it was added (the upcoming list's fallback pay day). */
+export interface IncomeSourceRecord extends IncomeSource {
+  created_at: string;
+}
+
 /** An expense, with its category joined on. */
 export interface TransactionRecord {
   id: string;
@@ -89,7 +94,7 @@ export interface Store {
 
   incomeSources: {
     /** Every source, oldest first. */
-    list(): Promise<StoreResult<IncomeSource[]>>;
+    list(): Promise<StoreResult<IncomeSourceRecord[]>>;
     add(userId: string, fields: IncomeFields): Promise<StoreResult<void>>;
     /** Removing a source that isn't there is not an error. */
     remove(userId: string, id: string): Promise<StoreResult<void>>;
