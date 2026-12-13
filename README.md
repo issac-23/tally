@@ -53,6 +53,8 @@ app-layer filtering.
 - Add and delete expenses (amount, category, merchant, date, notes)
 - Spending breakdowns by category and by merchant, each as a donut
   with a list of progress bars
+- Recurring expenses count as a monthly commitment; stop one when you cancel
+  it and it leaves your runway while its history stays
 - Settings page to update savings and salary at any time
 - Responsive layout for mobile and desktop
 

@@ -8,11 +8,15 @@
  */
 
 import { latestDayOnEarth } from "@/lib/utils/calendar";
+import { recurringSeries, seriesKey } from "@/lib/utils/recurrence";
 import { MAX_TRANSACTIONS, rowLimitMessage } from "@/lib/utils/limits";
 import {
   validateTransactionInput,
   type TransactionInput,
 } from "@/lib/utils/transaction-input";
+import { stored, type TransactionRecord } from "@/lib/store/types";
+import type { TransactionFields } from "@/lib/utils/transaction-input";
+import { logAndFail } from "@/lib/utils/errors";
 import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { fail, failStore, ok, PAGES, type Store, type WriteResult } from "./write";
 
@@ -59,11 +63,26 @@ export async function updateTransaction(
     return fail(CATEGORY_UNAVAILABLE_MESSAGE);
   }
 
+  const before = await store.transactions.get(userId, id);
+  if (!before.ok) return failStore("updateTransaction", before.error, MESSAGES);
+
   // The store says whether anything matched, so a wrong id can't report
   // success against zero rows.
   const updated = await store.transactions.update(userId, id, validated.fields);
   if (!updated.ok) return failStore("updateTransaction", updated.error, MESSAGES);
   if (!updated.value) return fail("That expense no longer exists.");
+
+  if (before.value) {
+    const kept = await keepSeriesTogether(store, userId, before.value, validated.fields);
+    // The row itself saved, so don't report the edit as failed over this.
+    if (!kept.ok) {
+      logAndFail("updateTransaction retag", kept.error.kind === "failed" ? kept.error.cause : kept.error);
+    }
+    const stop = await keepStopOnRedate(store, userId, before.value, validated.fields);
+    if (!stop.ok) {
+      logAndFail("updateTransaction carry stop", stop.error.kind === "failed" ? stop.error.cause : stop.error);
+    }
+  }
 
   return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
 }
@@ -75,8 +94,137 @@ export async function deleteTransaction(
 ): Promise<WriteResult> {
   if (!id) return fail("Missing transaction id.");
 
+  // Before removing, so a failed remove leaves the end date on an older row,
+  // where it does nothing.
+  const kept = await keepStopOnDelete(store, userId, id);
+  if (!kept.ok) logAndFail("deleteTransaction carry stop", kept.error.kind === "failed" ? kept.error.cause : kept.error);
+
   const removed = await store.transactions.remove(userId, id);
   if (!removed.ok) return failStore("deleteTransaction", removed.error);
+
+  return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
+}
+
+/**
+ * Carry a change to what identifies a commitment back through its history.
+ *
+ * A series is keyed on recurrence, category and merchant, so retyping the
+ * merchant on the newest row would otherwise leave the older rows behind as
+ * a second series that keeps counting. When the row being edited is the one
+ * that stands for its series, the earlier rows follow it. Editing an older
+ * row moves just that row, since that is what was asked for.
+ */
+async function keepSeriesTogether(
+  store: Store,
+  userId: string,
+  before: TransactionRecord,
+  after: TransactionFields
+) {
+  const unchanged = stored(undefined);
+  if (before.recurrence === "once") return unchanged;
+  // Cancelling is what Stop repeating is for; a one-off edit shouldn't
+  // rewrite the earlier rows' history.
+  if (after.recurrence === "once") return unchanged;
+
+  const afterKey = seriesKey({
+    recurrence: after.recurrence,
+    category_id: after.category_id,
+    merchant: after.merchant,
+  });
+  if (seriesKey(before) === afterKey) return unchanged;
+
+  const recurring = await store.transactions.listRecurring();
+  if (!recurring.ok) return recurring;
+
+  // The edit has landed, so look the series up by its old key in the old data.
+  const members = recurring.value.filter((t) => seriesKey(t) === seriesKey(before));
+  const standsFor = recurringSeries([before, ...members])[0];
+  if (standsFor?.id !== before.id) return unchanged;
+
+  const earlier = members.filter((t) => t.id !== before.id).map((t) => t.id);
+  return store.transactions.retag(userId, earlier, after);
+}
+
+/**
+ * A stop lives on the newest row of its series, so when that row goes away or
+ * moves, the stop moves to the row that now stands for the series. Not when
+ * that row is dated after the end day: logging it again resumes it.
+ */
+async function carryEnd(store: Store, userId: string, day: string, to: TransactionRecord | undefined) {
+  if (!to || day < to.date) return stored(false);
+  return store.transactions.setEndsOn(userId, to.id, day);
+}
+
+async function keepStopOnDelete(store: Store, userId: string, id: string) {
+  const row = await store.transactions.get(userId, id);
+  if (!row.ok || !row.value) return row;
+  const end = row.value.ends_on;
+  if (!end || row.value.recurrence === "once") return stored(undefined);
+
+  const recurring = await store.transactions.listRecurring();
+  if (!recurring.ok) return recurring;
+  const others = recurring.value.filter(
+    (t) => t.id !== id && seriesKey(t) === seriesKey(row.value!)
+  );
+  // An end date left on an older row isn't the series' stop.
+  if (recurringSeries([row.value, ...others])[0]?.id !== id) return stored(undefined);
+  return carryEnd(store, userId, end, recurringSeries(others)[0]);
+}
+
+async function keepStopOnRedate(
+  store: Store,
+  userId: string,
+  before: TransactionRecord,
+  after: TransactionFields
+) {
+  const unchanged = stored(undefined);
+  if (before.recurrence === "once" || after.recurrence === "once") return unchanged;
+  if (before.date === after.date) return unchanged;
+
+  const recurring = await store.transactions.listRecurring();
+  if (!recurring.ok) return recurring;
+  const members = recurring.value.filter((t) => seriesKey(t) === seriesKey(after));
+  const now = recurringSeries(members)[0];
+  // Which row stood for the series before the date moved, in the new key.
+  const was = recurringSeries(
+    members.map((t) => (t.id === before.id ? { ...t, date: before.date } : t))
+  )[0];
+  if (!now || !was?.ends_on || was.id === now.id) return unchanged;
+
+  const carried = await carryEnd(store, userId, was.ends_on, now);
+  if (!carried.ok || !carried.value) return carried;
+  return store.transactions.setEndsOn(userId, was.id, null);
+}
+
+/**
+ * Stop a recurring expense counting from `today`. Logging it again later
+ * starts it back up, because the new row has no end date.
+ */
+export async function stopRecurring(
+  store: Store,
+  userId: string,
+  id: string,
+  today: string
+): Promise<WriteResult> {
+  if (!id) return fail("Missing transaction id.");
+
+  const stopped = await store.transactions.setEndsOn(userId, id, today);
+  if (!stopped.ok) return failStore("stopRecurring", stopped.error, MESSAGES);
+  if (!stopped.value) return fail("That isn't a repeating expense any more.");
+
+  return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
+}
+
+export async function resumeRecurring(
+  store: Store,
+  userId: string,
+  id: string
+): Promise<WriteResult> {
+  if (!id) return fail("Missing transaction id.");
+
+  const resumed = await store.transactions.setEndsOn(userId, id, null);
+  if (!resumed.ok) return failStore("resumeRecurring", resumed.error, MESSAGES);
+  if (!resumed.value) return fail("That isn't a repeating expense any more.");
 
   return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
 }
