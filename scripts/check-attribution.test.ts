@@ -89,6 +89,11 @@ describe("findAttribution", () => {
     expect(wheres(r)).toEqual(["commit aaaaaaa message"]);
   });
 
+  it("flags a trailer behind a quote or list marker", () => {
+    const body = `> Co-authored-by: ${T} <a@example.com>\n- Co-authored-by: ${T} <a@example.com>`;
+    expect(wheres(findAttribution({ pr: pr("t", body), commits: [] }))).toEqual(["pr body", "pr body"]);
+  });
+
   it("does not flag Co-authored-by naming a human", () => {
     const message = "subject\n\nCo-authored-by: Sam <sam@example.com>";
     expect(findAttribution({ pr: pr(), commits: [commit("aaaaaaa1", message)] })).toEqual([]);

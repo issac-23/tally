@@ -14,7 +14,7 @@ const SESSION_TRAILER = /^c[l]aude-session:/i;
 const SESSION_URL = /c[l]aude\.ai\/code\/session/i;
 const GENERATED = /generated (?:with|by)\b.*c[l]aude/i;
 
-const lines = (text) => (text ?? "").split(/\r?\n/).map((l) => l.trim());
+const lines = (text) => (text ?? "").split(/\r?\n/).map((l) => l.replace(/^[\s>*-]+/, "").trim());
 
 function textViolations(where, text, rules) {
   return lines(text)
