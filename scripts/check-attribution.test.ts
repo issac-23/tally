@@ -20,6 +20,23 @@
 //     line, or only in the first commit.
 // 10. "Generated with" is only checked in the PR body and not in the title or
 //     in commit messages.
+// Added for the gaps in #135:
+// 11. PR title/body only get the GENERATED rule, so a body holding just a
+//     session link, session trailer or co-author line passes. Same rules as
+//     commit messages, reported as "pr title" / "pr body".
+// 12. The commits endpoint caps at 250: fewer commits read than pr.commits
+//     must fail, but only when pr.commits is a number (older fixtures omit it)
+//     and never when the counts match or more were read.
+// 13. Identity substring match flags a person named Claudette; it must not.
+//     The bot forms (name[bot], name-bot) and the vendor domain must still hit.
+// 14. A PR opened through a GitHub App is missed, or a null / absent
+//     performed_via_github_app (or a missing third arg) is flagged or throws.
+// 15. The CLI exits 0/1/2 wrongly (e.g. 2 for missing args not enforced, 1 not
+//     returned on a violation found only through the optional third file).
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { findAttribution } from "./check-attribution.mjs";
 
@@ -34,7 +51,7 @@ const commit = (
   author: Id = { name: "Dev", email: "dev@example.com" },
   committer: Id = { name: "Dev", email: "dev@example.com" },
 ) => ({ sha, commit: { message, author, committer } });
-const pr = (title = "add a thing", body: string | null = "does stuff") => ({ title, body });
+const pr = (title = "add a thing", body: string | null = "does stuff", commits?: number) => ({ title, body, commits });
 const wheres = (r: { where: string }[]) => r.map((v) => v.where);
 
 describe("findAttribution", () => {
@@ -114,4 +131,68 @@ describe("findAttribution", () => {
     const bad = commit("deadbeef", "s", { name: T, email: "x@example.com" });
     expect(findAttribution({ pr: pr(), commits: [commit("aaaaaaa1"), bad] })).toHaveLength(1);
   });
+
+  it.each([
+    ["session URL", `see https://${T.toLowerCase()}.ai/code/session_123`],
+    ["session trailer", `${T}-Session: abc`],
+    ["co-author line", `Co-Authored-By: ${T} <noreply@${V.toLowerCase()}.com>`],
+  ])("flags a %s in the PR body and the PR title", (_n, line) => {
+    const r = findAttribution({ pr: pr(line, `x\n${line}`), commits: [] });
+    expect(wheres(r)).toEqual(["pr title", "pr body"]);
+  });
+
+  it("flags fewer commits read than the PR has, only when the count is a number", () => {
+    const some = [commit("aaaaaaa1"), commit("bbbbbbb2")];
+    expect(wheres(findAttribution({ pr: pr("t", "b", 300), commits: [some] }))).toEqual(["commits"]);
+    expect(findAttribution({ pr: pr("t", "b", 2), commits: [some] })).toEqual([]);
+    expect(findAttribution({ pr: pr("t", "b", 1), commits: some })).toEqual([]);
+    expect(findAttribution({ pr: { title: "t", body: "b", commits: "300" } as never, commits: some })).toEqual([]);
+  });
+
+  it("does not flag a human named like the tool, but flags bot forms and the domain", () => {
+    const human = commit("aaaaaaa1", "x", { name: `${T}ette`, email: "c@example.com" });
+    expect(findAttribution({ pr: pr(), commits: [human] })).toEqual([]);
+    const bot = commit("bbbbbbb2", "x", { name: `${T.toLowerCase()}[bot]`, email: "a@example.com" });
+    const dash = commit("ccccccc3", "x", { name: "Dev", email: `${T.toLowerCase()}-bot@example.com` });
+    const domain = commit("ddddddd4", "x", { name: "Dev", email: `a@mail.${V.toLowerCase()}.com` });
+    const r = findAttribution({ pr: pr(), commits: [bot, dash, domain] });
+    expect(wheres(r)).toEqual(["commit bbbbbbb author", "commit ccccccc author", "commit ddddddd author"]);
+  });
+
+  it("flags a PR opened via a GitHub App, not null or absent", () => {
+    const base = { pr: pr(), commits: [] };
+    expect(wheres(findAttribution({ ...base, issue: { performed_via_github_app: { slug: "x" } } }))).toEqual([
+      "pr opened via app",
+    ]);
+    expect(findAttribution({ ...base, issue: { performed_via_github_app: null } })).toEqual([]);
+    expect(findAttribution({ ...base, issue: {} })).toEqual([]);
+    expect(findAttribution(base)).toEqual([]);
+  });
+});
+
+describe("check-attribution CLI", () => {
+  const dir = mkdtempSync(join(tmpdir(), "attr-"));
+  const file = (name: string, data: unknown) => {
+    const p = join(dir, name);
+    writeFileSync(p, JSON.stringify(data));
+    return p;
+  };
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, ["scripts/check-attribution.mjs", ...args], { encoding: "utf8" });
+
+  it("exits 0 clean, 1 on a violation (also via the app file), 2 on missing args", () => {
+    const clean = file("pr.json", pr());
+    const commits = file("commits.json", [[commit("aaaaaaa1")]]);
+    expect(run(clean, commits).status).toBe(0);
+    expect(run(clean, commits, file("issue.json", { performed_via_github_app: null })).status).toBe(0);
+
+    const dirty = file("pr-bad.json", pr("t", `${T}-Session: abc`));
+    const out = run(dirty, commits);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain("pr body");
+    expect(run(clean, commits, file("issue-app.json", { performed_via_github_app: { slug: "x" } })).status).toBe(1);
+
+    expect(run().status).toBe(2);
+    expect(run(clean).status).toBe(2);
+  }, 60_000); // seven node spawns, slow under a loaded full run
 });
