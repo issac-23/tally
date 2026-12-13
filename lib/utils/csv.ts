@@ -1,6 +1,6 @@
 import type { TransactionRowData } from "@/components/dashboard/transaction-row";
 
-const CSV_HEADERS = [
+export const CSV_HEADERS = [
   "date",
   "amount",
   "category",
