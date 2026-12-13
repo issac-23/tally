@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createMemoryStore, type MemoryData } from "@/lib/store/memory-store";
 import { recurringMonthlyTotal } from "@/lib/utils/recurrence";
-import { deleteTransaction, resumeRecurring, stopRecurring, updateTransaction } from "./transaction";
+import { createTransaction, deleteTransaction, resumeRecurring, stopRecurring, updateTransaction } from "./transaction";
 import type { Store } from "./write";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -222,5 +222,69 @@ describe("keeping a stop when the newest row changes", () => {
     expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP]]);
     expect(await monthly(store, STOP)).toBe(0);
     expect(await monthly(store, "2026-11-26")).toBe(20);
+  });
+});
+
+// Logging a row into a stopped series. Ways that could go wrong:
+// - a row backfilled between the stopped newest row and the end day becomes
+//   newest with no end date, so the commitment counts again (carry to it,
+//   clear the old row)
+// - a row logged after the end day means it kept happening, which resumes
+//   the series by design: must NOT carry
+// - a row backfilled before the newest row changes nothing: the stop stays
+// - an end date left on an older row (a resumed stop) must not be carried
+//   onto a new row
+// - a one-off with the same merchant is not part of the series
+// - a carried end date must still be on or after its row's date
+describe("keeping a stop when a row is logged into a stopped series", () => {
+  const STOP = "2026-11-27";
+  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
+  const endsOnOrAfterDate = (data: MemoryData) =>
+    data.transactions.every((t) => !t.ends_on || t.ends_on >= t.date);
+  const log = (store: Store, date: string, recurrence = "monthly") =>
+    createTransaction(store, USER, { ...fields("Netflix"), date, recurrence });
+
+  it("carries the stop to a row backfilled between the newest row and the end day", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await log(store, "2026-11-15");
+    expect(result.ok).toBe(true);
+    expect(ends(data).slice(0, 3)).toEqual([["t1", null], ["t2", null], ["t3", null]]);
+    expect(data.transactions[3].ends_on).toBe(STOP);
+    expect(endsOnOrAfterDate(data)).toBe(true);
+    expect(await monthly(store, "2026-11-26")).toBe(15);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("lets a row logged after the end day resume the series", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await log(store, "2026-12-01");
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP], [data.transactions[3].id, null]]);
+    expect(await monthly(store, "2026-12-05")).toBe(15);
+  });
+
+  it("moves nothing when a row is backfilled before the newest row", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await log(store, "2026-10-15");
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP], [data.transactions[3].id, null]]);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("doesn't carry an end date left on an older row onto a new row", async () => {
+    const { store, data } = seed();
+    data.transactions[1].ends_on = STOP;
+    await log(store, "2026-11-15");
+    expect(ends(data)).toEqual([["t1", null], ["t2", STOP], ["t3", null], [data.transactions[3].id, null]]);
+    expect(await monthly(store, STOP)).toBe(15);
+  });
+
+  it("leaves the stop alone when a one-off is logged", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await log(store, "2026-11-15", "once");
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP], [data.transactions[3].id, null]]);
+    expect(await monthly(store, STOP)).toBe(0);
   });
 });
