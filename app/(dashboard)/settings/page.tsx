@@ -3,6 +3,7 @@ import { resolveSession, viewerTimeZone } from "@/lib/session";
 import { orThrow } from "@/lib/store/types";
 import { monthlyIncome } from "@/lib/utils/income";
 import { SettingsForm } from "./settings-form";
+import { BudgetForm, type BudgetRow } from "./budget-form";
 import { CategoryForm } from "./category-form";
 import { IncomeSources } from "./income-sources";
 
@@ -13,12 +14,15 @@ export default async function SettingsPage() {
   }
   const { user, store } = session;
 
-  const [profileResult, incomeResult, categoryResult] = await Promise.all([
+  const [profileResult, incomeResult, categoryResult, visibleResult, budgetResult] =
+    await Promise.all([
     store.profiles.get(user.id),
     store.incomeSources.list(),
     // Only the user's own categories — presets aren't editable, so listing
     // them here would offer a Remove button that would always be refused.
     store.categories.listCustom(user.id),
+    store.categories.listVisible(),
+    store.budgets.list(),
   ]);
 
   const savings = orThrow(profileResult)?.savings_balance ?? 0;
@@ -37,6 +41,25 @@ export default async function SettingsPage() {
     name,
     color,
   }));
+
+  // Budgets are optional: null means the table isn't there yet (hide the
+  // section), and a failed read shows a message here instead of taking the
+  // whole page to the error boundary.
+  let budgetRows: BudgetRow[] | null = null;
+  if (budgetResult.ok && budgetResult.value !== null && visibleResult.ok) {
+    const amounts = new Map(
+      budgetResult.value.map((b) => [b.category_id, b.amount])
+    );
+    budgetRows = visibleResult.value.map((c) => ({
+      categoryId: c.id,
+      name: c.name,
+      icon: c.icon,
+      color: c.color,
+      amount: amounts.get(c.id) ?? null,
+    }));
+  }
+  const budgetsUnreadable =
+    !budgetResult.ok || (budgetResult.value !== null && !visibleResult.ok);
 
   return (
     <main className="px-4 py-6 sm:px-6 sm:py-10">
@@ -88,6 +111,27 @@ export default async function SettingsPage() {
             </div>
             <CategoryForm categories={customCategories} />
           </div>
+
+          {(budgetRows || budgetsUnreadable) && (
+            <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6">
+              <div className="mb-5 space-y-1">
+                <h2 className="font-display text-h1 text-[var(--color-foreground)]">
+                  Monthly budgets
+                </h2>
+                <p className="text-sm text-[var(--color-foreground-muted)]">
+                  A cap per category for the calendar month. The dashboard warns
+                  you from 80% of it.
+                </p>
+              </div>
+              {budgetRows ? (
+                <BudgetForm rows={budgetRows} />
+              ) : (
+                <p className="text-sm text-[var(--color-status-red)]" role="alert">
+                  Your budgets could not be loaded. Try again in a moment.
+                </p>
+              )}
+            </div>
+          )}
         </section>
       </div>
     </main>

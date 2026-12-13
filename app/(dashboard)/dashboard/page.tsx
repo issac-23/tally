@@ -5,6 +5,7 @@ import { resolveSession, viewerTimeZone } from "@/lib/session";
 import { RunwayCard } from "@/components/dashboard/runway-card";
 import { SavingsProjectionSection } from "@/components/dashboard/savings-projection";
 import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
+import { BudgetPanel } from "@/components/dashboard/budget-panel";
 import { CommittedPanel } from "@/components/dashboard/committed-panel";
 import { TransactionRow } from "@/components/dashboard/transaction-row";
 import { formatCurrency } from "@/lib/utils/format";
@@ -51,6 +52,7 @@ export default async function DashboardPage() {
     merchantSlices,
     periodComparison,
     recent,
+    budgets,
   } = result.picture;
 
   const displayName =
@@ -107,6 +109,8 @@ export default async function DashboardPage() {
         {/* Sits directly under the runway, because it explains the burn rate
             the runway is built on: how much of it you can't choose. */}
         <CommittedPanel summary={commitments} />
+
+        <BudgetPanel budgets={budgets} />
 
         {/* Spending breakdowns side by side */}
         {/* items-start so the shorter card keeps its own height instead of

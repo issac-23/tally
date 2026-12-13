@@ -1,6 +1,7 @@
 "use server";
 
 import { runWrite } from "@/lib/entities/run-write";
+import * as budgets from "@/lib/entities/budget";
 import * as categories from "@/lib/entities/category";
 import * as incomeSources from "@/lib/entities/income-source";
 import * as profile from "@/lib/entities/profile";
@@ -18,6 +19,11 @@ export interface CreateCategoryResult {
 
 export interface DeleteCategoryResult {
   error?: string;
+}
+
+export interface BudgetResult {
+  error?: string;
+  success?: boolean;
 }
 
 export interface IncomeSourceResult {
@@ -71,6 +77,25 @@ export async function deleteIncomeSource(
 ): Promise<IncomeSourceResult> {
   const result = await runWrite((client, userId) =>
     incomeSources.deleteIncomeSource(client, userId, id)
+  );
+  return result.ok ? { success: true } : { error: result.error };
+}
+
+export async function setBudgetAction(
+  categoryId: string,
+  amount: string
+): Promise<BudgetResult> {
+  const result = await runWrite((client, userId) =>
+    budgets.setBudget(client, userId, categoryId, amount)
+  );
+  return result.ok ? { success: true } : { error: result.error };
+}
+
+export async function removeBudgetAction(
+  categoryId: string
+): Promise<BudgetResult> {
+  const result = await runWrite((client, userId) =>
+    budgets.removeBudget(client, userId, categoryId)
   );
   return result.ok ? { success: true } : { error: result.error };
 }

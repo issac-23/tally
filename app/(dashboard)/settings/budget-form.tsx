@@ -1,0 +1,120 @@
+"use client";
+
+import { useId, useState, useTransition } from "react";
+import { setBudgetAction, removeBudgetAction } from "./actions";
+import { CategoryIcon } from "@/components/ui/category-icon";
+import { useErrorShake } from "@/lib/hooks/use-error-shake";
+import { formatCurrency } from "@/lib/utils/format";
+
+export interface BudgetRow {
+  categoryId: string;
+  name: string;
+  icon: string;
+  color: string;
+  /** Null when the category has no budget. */
+  amount: number | null;
+}
+
+export function BudgetForm({ rows }: { rows: BudgetRow[] }) {
+  return (
+    <ul className="space-y-3">
+      {rows.map((r) => (
+        // Keyed on the saved amount so the input resets to the server's value
+        // after a save or a clear.
+        <BudgetRowForm key={`${r.categoryId}:${r.amount}`} row={r} />
+      ))}
+    </ul>
+  );
+}
+
+function BudgetRowForm({ row }: { row: BudgetRow }) {
+  const inputId = useId();
+  const [value, setValue] = useState(row.amount === null ? "" : String(row.amount));
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const { ref: shakeRef, shake, clearError } = useErrorShake<HTMLInputElement>();
+
+  function run(action: () => Promise<{ error?: string }>) {
+    setError(null);
+    setSaved(false);
+    startTransition(async () => {
+      const result = await action();
+      if (result.error) {
+        setError(result.error);
+        shake();
+      } else {
+        setSaved(true);
+      }
+    });
+  }
+
+  return (
+    <li className="space-y-1.5">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(() => setBudgetAction(row.categoryId, value));
+        }}
+        className="space-y-1.5"
+      >
+        <label
+          htmlFor={inputId}
+          className="flex items-center gap-2 text-sm font-medium text-[var(--color-foreground)]"
+        >
+          <span className="shrink-0" style={{ color: row.color }}>
+            <CategoryIcon name={row.icon} size={14} />
+          </span>
+          <span className="min-w-0 flex-1 truncate">{row.name}</span>
+          <span className="shrink-0 text-xs font-normal text-[var(--color-foreground-muted)]">
+            {row.amount === null
+              ? "No budget"
+              : `Budget ${formatCurrency(row.amount)} a month`}
+          </span>
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            ref={shakeRef}
+            id={inputId}
+            type="text"
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setSaved(false);
+              if (error) setError(null);
+              clearError();
+            }}
+            placeholder="Monthly budget in dollars"
+            aria-invalid={error ? true : undefined}
+            className="t-input min-w-0 flex-1 rounded border border-[var(--color-border-strong)] bg-white px-3 py-2 text-[var(--color-foreground)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] [&.is-error]:border-[var(--color-status-red)]"
+          />
+          <button
+            type="submit"
+            disabled={isPending || value.trim() === ""}
+            className="btn-primary px-3 py-2 text-sm"
+          >
+            {isPending ? "Saving..." : "Save"}
+          </button>
+          {row.amount !== null && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => run(() => removeBudgetAction(row.categoryId))}
+              className="shrink-0 rounded px-2 py-2 text-xs font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-status-red-bg)] hover:text-[var(--color-status-red)] disabled:opacity-60"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </form>
+      <p className="text-xs" aria-live="polite">
+        {error ? (
+          <span className="text-[var(--color-status-red)]">{error}</span>
+        ) : saved ? (
+          <span className="text-[var(--color-status-green)]">Saved</span>
+        ) : null}
+      </p>
+    </li>
+  );
+}
