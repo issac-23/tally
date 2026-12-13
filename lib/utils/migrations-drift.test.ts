@@ -17,6 +17,7 @@ import { toStoreError } from "@/lib/store/supabase-store";
 import { INCOME_RECURRENCE_OPTIONS } from "./income";
 import {
   MAX_AMOUNT,
+  MAX_BUDGETS,
   MAX_CATEGORIES,
   MAX_CATEGORY_NAME_LENGTH,
   MAX_DESCRIPTION_LENGTH,
@@ -115,6 +116,32 @@ describe("migration 008 against lib/utils/limits.ts", () => {
       toStoreError({ code: "23514", message }).kind
     );
     expect(kinds.sort()).toEqual(["category-unavailable", "row-limit"]);
+  });
+});
+
+describe("migration 010 against lib/utils/limits.ts", () => {
+  const sql010 = migration("010");
+
+  it("holds the same amount cap and per-user row cap", () => {
+    expect(
+      Number(capture(sql010, /budgets_amount_range\s+check \(amount > 0 and amount <= ([\d.]+)\)/))
+    ).toBe(MAX_AMOUNT);
+    expect(
+      Number(capture(sql010, /before insert on public\.budgets\s+for each row\s+execute function public\.enforce_row_cap\((\d+)\)/))
+    ).toBe(MAX_BUDGETS);
+  });
+
+  it("caps rows above what one budget per usable category can reach", () => {
+    // The upsert fires the insert trigger, so a cap at the real maximum would
+    // refuse every edit once a user had a budget on every category.
+    const presets = migration("002").match(/,\s*true\)/g)?.length ?? 0;
+    expect(presets).toBeGreaterThan(0);
+    expect(MAX_BUDGETS).toBeGreaterThan(presets + MAX_CATEGORIES);
+  });
+
+  it("reuses 008's guards rather than adding messages the store can't map", () => {
+    expect(sql010).not.toMatch(/raise exception/);
+    expect(sql010).toMatch(/execute function public\.enforce_category_ownership\(\)/);
   });
 });
 

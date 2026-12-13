@@ -46,6 +46,8 @@ function everyWrite(store: Store) {
         ends_on: null,
       }),
     "incomeSources.remove": () => store.incomeSources.remove(u, "demo-inc-1"),
+    "budgets.set": () => store.budgets.set(u, "demo-cat-food", 100),
+    "budgets.remove": () => store.budgets.remove(u, "demo-cat-food"),
     "categories.add": () => store.categories.add(u, { name: "Travel", color: "#123456" }),
     "categories.remove": () => store.categories.remove(u, "demo-cat-books"),
     "transactions.add": () => store.transactions.add(u, fields),
@@ -94,6 +96,7 @@ describe("createReadOnlyDemoStore", () => {
     const reads = new Set([
       "profiles.get",
       "incomeSources.list",
+      "budgets.list",
       "categories.listVisible",
       "categories.listCustom",
       "categories.find",

@@ -119,6 +119,58 @@ describe("the Supabase store", () => {
     ]);
   });
 
+  describe("budgets", () => {
+    it("reads a missing budgets table as no budgets feature, not a failure", async () => {
+      for (const missing of [
+        { code: "42P01", message: 'relation "public.budgets" does not exist' },
+        { code: "PGRST205", message: "Could not find the table 'public.budgets' in the schema cache" },
+      ]) {
+        const { client } = answering({ error: missing });
+        expect(await createSupabaseStore(client).budgets.list()).toEqual({ ok: true, value: null });
+      }
+    });
+
+    it("keeps any other read error a failure", async () => {
+      const { client } = answering({ error: { code: "PGRST301", message: "JWT expired" } });
+      const result = await createSupabaseStore(client).budgets.list();
+      expect(result).toEqual({
+        ok: false,
+        error: { kind: "failed", cause: { code: "PGRST301", message: "JWT expired" } },
+      });
+    });
+
+    it("narrows rows with their category, and an empty table is an empty list", async () => {
+      const category = { id: "c1", name: "Food", icon: "utensils", color: "#fff" };
+      const { client } = answering({
+        data: [{ id: "b1", category_id: "c1", amount: "250.00", category: [category] }],
+      });
+      expect(await createSupabaseStore(client).budgets.list()).toEqual({
+        ok: true,
+        value: [{ id: "b1", category_id: "c1", amount: 250, category }],
+      });
+      const empty = answering({ data: [] });
+      expect(await createSupabaseStore(empty.client).budgets.list()).toEqual({ ok: true, value: [] });
+    });
+
+    it("sets with one upsert on the user and category, and removes scoped to the user", async () => {
+      const set = answering({});
+      await createSupabaseStore(set.client).budgets.set("u1", "c1", 250);
+      expect(set.calls).toEqual([
+        "from(budgets)",
+        'upsert({"user_id":"u1","category_id":"c1","amount":250}, {"onConflict":"user_id,category_id"})',
+      ]);
+
+      const removed = answering({});
+      await createSupabaseStore(removed.client).budgets.remove("u1", "c1");
+      expect(removed.calls).toEqual([
+        "from(budgets)",
+        "delete()",
+        'eq("category_id", "c1")',
+        'eq("user_id", "u1")',
+      ]);
+    });
+  });
+
   describe("paging", () => {
     /** A server holding `total` rows that never returns more than `cap` per request. */
     function capped(total: number, cap: number) {

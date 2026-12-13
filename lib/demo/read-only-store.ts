@@ -40,6 +40,11 @@ export function createReadOnlyDemoStore(
       add: refused,
       remove: refused,
     },
+    budgets: {
+      list: data.budgets.list,
+      set: refused,
+      remove: refused,
+    },
     categories: {
       listVisible: data.categories.listVisible,
       listCustom: data.categories.listCustom,

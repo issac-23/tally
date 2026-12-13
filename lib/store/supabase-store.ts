@@ -14,6 +14,7 @@ import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
   storeFailed,
+  type BudgetRecord,
   type CategoryRecord,
   type CategoryRef,
   type IncomeSourceRecord,
@@ -55,7 +56,17 @@ function failure(error: DbError): StoreResult<never> {
 const CATEGORY_JOIN = "category:categories(id, name, icon, color)";
 const TRANSACTION_COLUMNS = `id, amount, description, merchant, date, recurrence, ends_on, category_id, ${CATEGORY_JOIN}`;
 const CATEGORY_COLUMNS = "id, user_id, name, icon, color, is_preset";
-const INCOME_COLUMNS = "id, name, amount, recurrence, starts_on, ends_on, created_at";
+const INCOME_COLUMNS = "id, name, amount, recurrence, starts_on, ends_on";
+const BUDGET_COLUMNS = `id, category_id, amount, ${CATEGORY_JOIN}`;
+
+/**
+ * The table isn't there: Postgres says 42P01, PostgREST says PGRST205 when its
+ * schema cache has no such table. Migrations are applied by hand, so the app
+ * can be deployed ahead of one.
+ */
+function isMissingTable(error: DbError): boolean {
+  return error.code === "42P01" || error.code === "PGRST205";
+}
 
 // Supabase's usual `max_rows` is 1000. Pages stop on a short page, so a
 // project that caps lower than this would need PAGE_SIZE lowered to match.
@@ -161,6 +172,32 @@ export function createSupabaseStore(client: SupabaseClient): Store {
         // RLS is the real boundary; the explicit user_id filter states the intent.
         return done(
           client.from("income_sources").delete().eq("id", id).eq("user_id", userId)
+        );
+      },
+    },
+
+    budgets: {
+      async list() {
+        const { data, error } = await client
+          .from("budgets")
+          .select(BUDGET_COLUMNS)
+          .order("created_at", { ascending: true });
+        if (error) return isMissingTable(error) ? stored(null) : failure(error);
+        return stored(Array.isArray(data) ? (data as Row[]).map(toBudget) : []);
+      },
+      set(userId, categoryId, amount) {
+        return done(
+          client
+            .from("budgets")
+            .upsert(
+              { user_id: userId, category_id: categoryId, amount },
+              { onConflict: "user_id,category_id" }
+            )
+        );
+      },
+      remove(userId, categoryId) {
+        return done(
+          client.from("budgets").delete().eq("category_id", categoryId).eq("user_id", userId)
         );
       },
     },
@@ -380,6 +417,15 @@ function toTransaction(row: Row): TransactionRecord {
     recurrence: text(row.recurrence) ?? "once",
     ends_on: text(row.ends_on),
     category_id: text(row.category_id),
+    category: toCategoryRef(row.category),
+  };
+}
+
+function toBudget(row: Row): BudgetRecord {
+  return {
+    id: String(row.id),
+    category_id: String(row.category_id),
+    amount: Number(row.amount),
     category: toCategoryRef(row.category),
   };
 }

@@ -55,6 +55,14 @@ export interface TransactionRecord {
   category: CategoryRef | null;
 }
 
+/** A monthly cap on one category's spending, with the category joined on. */
+export interface BudgetRecord {
+  id: string;
+  category_id: string;
+  amount: number;
+  category: CategoryRef | null;
+}
+
 export interface ProfileRecord {
   savings_balance: number;
   onboarded: boolean;
@@ -100,6 +108,19 @@ export interface Store {
     remove(userId: string, id: string): Promise<StoreResult<void>>;
   };
 
+  budgets: {
+    /**
+     * Every budget, oldest first. Null when the budgets table doesn't exist
+     * yet (migration 010 not applied), which callers treat as "no budgets
+     * feature" rather than as a failed read.
+     */
+    list(): Promise<StoreResult<BudgetRecord[] | null>>;
+    /** Insert, or change the amount of the one already on that category. */
+    set(userId: string, categoryId: string, amount: number): Promise<StoreResult<void>>;
+    /** Removing a budget that isn't there is not an error. */
+    remove(userId: string, categoryId: string): Promise<StoreResult<void>>;
+  };
+
   categories: {
     /** Presets and the user's own, presets first, then by name. */
     listVisible(): Promise<StoreResult<CategoryRecord[]>>;
@@ -110,7 +131,7 @@ export interface Store {
       userId: string,
       fields: { name: string; color: string }
     ): Promise<StoreResult<void>>;
-    /** Custom categories only; expenses in it fall back to uncategorised. */
+    /** Custom categories only; expenses in it fall back to uncategorised and its budget goes. */
     remove(userId: string, id: string): Promise<StoreResult<void>>;
   };
 
