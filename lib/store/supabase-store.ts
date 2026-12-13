@@ -9,13 +9,14 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { IncomeFields, IncomeSource } from "@/lib/utils/income";
+import type { IncomeFields } from "@/lib/utils/income";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
   storeFailed,
   type CategoryRecord,
   type CategoryRef,
+  type IncomeSourceRecord,
   type ProfileRecord,
   type Store,
   type StoreError,
@@ -54,7 +55,7 @@ function failure(error: DbError): StoreResult<never> {
 const CATEGORY_JOIN = "category:categories(id, name, icon, color)";
 const TRANSACTION_COLUMNS = `id, amount, description, merchant, date, recurrence, ends_on, category_id, ${CATEGORY_JOIN}`;
 const CATEGORY_COLUMNS = "id, user_id, name, icon, color, is_preset";
-const INCOME_COLUMNS = "id, name, amount, recurrence, starts_on, ends_on";
+const INCOME_COLUMNS = "id, name, amount, recurrence, starts_on, ends_on, created_at";
 
 // Supabase's usual `max_rows` is 1000. Pages stop on a short page, so a
 // project that caps lower than this would need PAGE_SIZE lowered to match.
@@ -383,7 +384,7 @@ function toTransaction(row: Row): TransactionRecord {
   };
 }
 
-function toIncomeSource(row: Row): IncomeSource {
+function toIncomeSource(row: Row): IncomeSourceRecord {
   return {
     id: String(row.id),
     name: String(row.name),
@@ -391,6 +392,7 @@ function toIncomeSource(row: Row): IncomeSource {
     recurrence: String(row.recurrence),
     starts_on: text(row.starts_on),
     ends_on: text(row.ends_on),
+    created_at: String(row.created_at),
   };
 }
 

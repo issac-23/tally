@@ -22,7 +22,7 @@
  * way of it.
  */
 
-import type { IncomeFields, IncomeSource } from "@/lib/utils/income";
+import type { IncomeFields } from "@/lib/utils/income";
 import { INCOME_RECURRENCE_OPTIONS } from "@/lib/utils/income";
 import {
   MAX_AMOUNT,
@@ -41,6 +41,7 @@ import {
   stored,
   storeFailed,
   type CategoryRecord,
+  type IncomeSourceRecord,
   type ProfileRecord,
   type Store,
   type StoreResult,
@@ -311,7 +312,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
 
     incomeSources: {
       list: () =>
-        read((): IncomeSource[] =>
+        read((): IncomeSourceRecord[] =>
           mine(data.incomeSources)
             .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0))
             .map((s) => ({
@@ -321,6 +322,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
               recurrence: s.recurrence,
               starts_on: s.starts_on,
               ends_on: s.ends_on,
+              created_at: s.created_at,
             }))
         ),
 
