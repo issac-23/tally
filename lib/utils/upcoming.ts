@@ -53,6 +53,7 @@ function step(anchor: string, recurrence: string | null | undefined, k: number):
   const value = recurrenceOption(recurrence).value;
   if (value in DAY_STEPS) return addDays(anchor, k * DAY_STEPS[value]);
   if (!(value in MONTH_STEPS)) return null;
+  // shortcut: stepped from the newest row's own day, so a clamped row (Feb 28 for a 31st bill) keeps later dates on the 28th; store the original day if it matters.
   const [y, m, d] = anchor.split("-").map(Number);
   const index = m - 1 + k * MONTH_STEPS[value];
   const year = y + Math.floor(index / 12);
