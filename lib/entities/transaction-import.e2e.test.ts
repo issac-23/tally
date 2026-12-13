@@ -145,6 +145,7 @@ describe("export then import", () => {
     row({ date: "2024-03-04", amount: 9.99, category_id: "food", merchant: "+44 Shop", description: "=SUM(A1)" }),
     row({ date: "2024-03-05", amount: 30, category_id: "pets-a", merchant: "@vet", description: "-note" }),
     row({ date: "2024-03-06", amount: 2, category_id: "food", description: "'quoted on purpose" }),
+    row({ date: "2024-03-06", amount: 3, category_id: "food", description: "'-5 off, really" }),
     // Two coffees on the same day: both real.
     row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }),
     row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }),
@@ -200,11 +201,11 @@ describe("export then import", () => {
 
     const partial = await importTransactions(flaky, USER, file);
     expect(partial).toMatchObject({ ok: false, added: 3, stoppedAt: 5 });
-    expect(partial.error).toMatch(/^Added 3 of 9, then stopped at line 5: .+ Importing the same file again is safe/);
+    expect(partial.error).toMatch(/^Added 3 of 10, then stopped at line 5: .+ Importing the same file again is safe/);
     expect(await all(target)).toHaveLength(3);
 
     const rerun = await importTransactions(target, USER, file);
-    expect(rerun).toMatchObject({ ok: true, added: 6, duplicates: 3 });
+    expect(rerun).toMatchObject({ ok: true, added: 7, duplicates: 3 });
     expect(shape(await all(target))).toEqual(shape(original));
   });
 });

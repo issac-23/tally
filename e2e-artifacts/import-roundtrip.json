@@ -1,15 +1,15 @@
 {
-  "exportedRows": 9,
+  "exportedRows": 10,
   "firstImport": {
     "ok": true,
-    "added": 9,
+    "added": 10,
     "duplicates": 0,
     "rejected": []
   },
   "secondImport": {
     "ok": true,
     "added": 0,
-    "duplicates": 9,
+    "duplicates": 10,
     "rejected": []
   }
 }

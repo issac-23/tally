@@ -25,7 +25,9 @@ export function transactionsToCsv(transactions: TransactionRowData[]): string {
 // Excel and Sheets run a cell that starts with one of these as a formula.
 // Applied to free-text fields only; amount is generated and never negative.
 function neutralizeFormula(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // A leading ' before one of those is doubled too, so import can tell a note
+  // that really starts that way from a guarded one.
+  return /^'*[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 
 function toCsvRow(values: string[]): string {

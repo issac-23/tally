@@ -2,6 +2,7 @@ date,amount,category,merchant,description,recurrence
 2024-03-08,15.00,Pets,,,weekly
 2024-03-07,3.50,Food,Blue Bottle,Coffee,once
 2024-03-07,3.50,Food,Blue Bottle,Coffee,once
+2024-03-06,3.00,Food,,"''-5 off, really",once
 2024-03-06,2.00,Food,,'quoted on purpose,once
 2024-03-05,30.00,Pets,'@vet,'-note,once
 2024-03-04,9.99,Food,'+44 Shop,'=SUM(A1),once

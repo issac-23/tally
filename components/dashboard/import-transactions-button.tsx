@@ -78,7 +78,12 @@ export function ImportTransactionsButton() {
     try {
       setView({ kind: "done", result: await importAction(text) });
     } catch {
-      setView({ kind: "error", message: GENERIC });
+      // The request may have died after some rows were saved.
+      setView({
+        kind: "error",
+        message:
+          "The import didn't finish and some rows may already be saved. Reload the page, then import the same file again: rows already added are skipped.",
+      });
     }
   }
 
@@ -106,7 +111,9 @@ export function ImportTransactionsButton() {
         aria-labelledby="import-title"
         // Escape must not hide a running import: its result would never be shown.
         onCancel={(e) => {
-          if (view.kind === "preview" && view.importing) e.preventDefault();
+          if (view.kind === "reading" || (view.kind === "preview" && view.importing)) {
+            e.preventDefault();
+          }
         }}
         onClose={() => view.kind !== "closed" && close()}
         className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-5 text-[var(--color-foreground)] backdrop:bg-black/40"
@@ -160,7 +167,8 @@ function Body({
       <>
         {result.ok ? (
           <p role="status" className="text-sm">
-            Added {result.added}, skipped {result.duplicates} duplicates,{" "}
+            Added {result.added}, skipped {result.duplicates}{" "}
+            {result.duplicates === 1 ? "duplicate" : "duplicates"},{" "}
             {result.rejected.length} rejected.
           </p>
         ) : (
@@ -185,7 +193,8 @@ function Body({
   return (
     <>
       <p className="text-sm">
-        {preview.toAdd} to add, {preview.duplicates} duplicates skipped,{" "}
+        {preview.toAdd} to add, {preview.duplicates}{" "}
+        {preview.duplicates === 1 ? "duplicate" : "duplicates"} skipped,{" "}
         {preview.rejected.length} rejected.
       </p>
 
@@ -260,7 +269,7 @@ function Body({
             disabled={importing}
             className={primaryClass}
           >
-            {importing ? "Importing…" : `Import ${preview.toAdd} transactions`}
+            {importing ? "Importing…" : `Import ${preview.toAdd} ${preview.toAdd === 1 ? "transaction" : "transactions"}`}
           </button>
         )}
       </div>

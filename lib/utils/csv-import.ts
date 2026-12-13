@@ -192,7 +192,8 @@ export function readImportFile(
 }
 
 // The export puts a ' before text a spreadsheet would run as a formula; take
-// exactly that one back off, so a note that really starts with ' survives.
+// exactly that one back off. The export also doubles the ' on a note that
+// really starts with ' followed by one of those characters, so it survives.
 function unguard(value: string): string {
-  return /^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value;
+  return /^'+[=+\-@\t\r]/.test(value) ? value.slice(1) : value;
 }
