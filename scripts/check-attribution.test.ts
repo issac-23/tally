@@ -27,7 +27,7 @@
 // 12. The commits endpoint caps at 250: fewer commits read than pr.commits
 //     must fail, but only when pr.commits is a number (older fixtures omit it)
 //     and never when the counts match or more were read.
-// 13. Identity substring match flags a person named Claudette; it must not.
+// 13. Identity substring match flags a person whose name merely starts with the tool name; it must not.
 //     The bot forms (name[bot], name-bot) and the vendor domain must still hit.
 // 14. A PR opened through a GitHub App is missed, or a null / absent
 //     performed_via_github_app (or a missing third arg) is flagged or throws.

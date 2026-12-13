@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 // Character classes keep this file from spelling out the names it blocks.
 const NAME = "(?:c[l]aude|anthr[o]pic)";
-// Letter lookarounds, not substring: a person named Claudette is not the tool.
+// Letter lookarounds, not substring: a person whose name merely starts with the tool name is not the tool.
 const WORD = `(?<![a-z])${NAME}(?![a-z])`;
 const IDENTITY = new RegExp(WORD, "i");
 const CO_AUTHOR = new RegExp(`^co-authored-by:.*${WORD}`, "i");
@@ -24,7 +24,7 @@ function textViolations(where, text, rules) {
 
 const MESSAGE_RULES = [CO_AUTHOR, SESSION_TRAILER, SESSION_URL, GENERATED];
 
-export function findAttribution({ pr, commits, issue }) {
+export function findAttribution({ pr, commits, issue = /** @type {any} */ (undefined) }) {
   const out = [
     ...textViolations("pr title", pr?.title, MESSAGE_RULES),
     ...textViolations("pr body", pr?.body, MESSAGE_RULES),
