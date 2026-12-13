@@ -42,8 +42,19 @@ export async function createTransaction(
     return fail(CATEGORY_UNAVAILABLE_MESSAGE);
   }
 
+  // Read before adding: add doesn't say which row it made.
+  const was = await newestOfSeries(store, validated.fields);
+
   const added = await store.transactions.add(userId, validated.fields);
   if (!added.ok) return failStore("createTransaction", added.error, MESSAGES);
+
+  const stop = was.ok && was.value?.ends_on
+    ? await keepStopOnBackfill(store, userId, was.value, was.value.ends_on, validated.fields)
+    : was;
+  // The row itself saved, so don't report the create as failed over this.
+  if (!stop.ok) {
+    logAndFail("createTransaction carry stop", stop.error.kind === "failed" ? stop.error.cause : stop.error);
+  }
 
   return ok(PAGES.dashboard, PAGES.transactions);
 }
@@ -192,6 +203,28 @@ async function keepStopOnRedate(
   if (!now || !was?.ends_on || was.id === now.id) return unchanged;
 
   const carried = await carryEnd(store, userId, was.ends_on, now);
+  if (!carried.ok || !carried.value) return carried;
+  return store.transactions.setEndsOn(userId, was.id, null);
+}
+
+async function newestOfSeries(store: Store, fields: TransactionFields) {
+  if (fields.recurrence === "once") return stored(undefined);
+  const recurring = await store.transactions.listRecurring();
+  if (!recurring.ok) return recurring;
+  return stored(recurringSeries(recurring.value.filter((t) => seriesKey(t) === seriesKey(fields)))[0]);
+}
+
+/** A row logged into a stopped series that now stands for it takes the stop. */
+async function keepStopOnBackfill(
+  store: Store,
+  userId: string,
+  was: TransactionRecord,
+  end: string,
+  fields: TransactionFields
+) {
+  const now = await newestOfSeries(store, fields);
+  if (!now.ok || !now.value || now.value.id === was.id) return now;
+  const carried = await carryEnd(store, userId, end, now.value);
   if (!carried.ok || !carried.value) return carried;
   return store.transactions.setEndsOn(userId, was.id, null);
 }
