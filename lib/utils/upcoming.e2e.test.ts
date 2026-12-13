@@ -283,15 +283,21 @@ describe("the next 30 days, through loadFinancialPicture", () => {
     writeFileSync(path.join(ARTIFACTS, "upcoming-30-days.json"), json);
 
     expect(readFileSync(path.join(ARTIFACTS, "upcoming-30-days.csv"), "utf8")).toBe(MAIN_CSV);
-    const written = JSON.parse(readFileSync(path.join(ARTIFACTS, "upcoming-30-days.json"), "utf8"));
-    expect(written).toEqual({
-      from: "2027-01-30",
-      to: "2027-02-28",
-      charges: 6159.63,
-      income: 12501,
-      net: 6341.37,
-      items: MAIN_ITEMS.map(([date, kind, name, amount, category]) => ({ date, kind, name, amount, category })),
-    });
+    // Compared as text, so key order, indentation and the final newline are pinned too.
+    const expectedJson =
+      JSON.stringify(
+        {
+          from: "2027-01-30",
+          to: "2027-02-28",
+          charges: 6159.63,
+          income: 12501,
+          net: 6341.37,
+          items: MAIN_ITEMS.map(([date, kind, name, amount, category]) => ({ date, kind, name, amount, category })),
+        },
+        null,
+        2
+      ) + "\n";
+    expect(readFileSync(path.join(ARTIFACTS, "upcoming-30-days.json"), "utf8")).toBe(expectedJson);
   });
 
   const cases: {
