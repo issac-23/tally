@@ -7,6 +7,7 @@ import {
   type TransactionRowData,
 } from "@/components/dashboard/transaction-row";
 import { ExportTransactionsButton } from "@/components/dashboard/export-transactions-button";
+import { ImportTransactionsButton } from "@/components/dashboard/import-transactions-button";
 import { groupByMonth } from "@/lib/utils/aggregation";
 import { formatCurrency } from "@/lib/utils/format";
 import {
@@ -109,7 +110,10 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
         </p>
         {/* Exports what's on screen. Filtering to one category and then
             getting the whole history in the file is a nasty surprise. */}
-        <ExportTransactionsButton transactions={visible} />
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <ImportTransactionsButton />
+          <ExportTransactionsButton transactions={visible} />
+        </div>
       </div>
 
       {visible.length === 0 && <NoMatches onClear={() => setFilter(EMPTY_FILTER)} />}
