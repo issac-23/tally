@@ -104,6 +104,10 @@ export function ImportTransactionsButton() {
       <dialog
         ref={dialogRef}
         aria-labelledby="import-title"
+        // Escape must not hide a running import: its result would never be shown.
+        onCancel={(e) => {
+          if (view.kind === "preview" && view.importing) e.preventDefault();
+        }}
         onClose={() => view.kind !== "closed" && close()}
         className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-5 text-[var(--color-foreground)] backdrop:bg-black/40"
       >
