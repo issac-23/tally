@@ -211,9 +211,21 @@ async function keepStopOnRedate(
   const was = recurringSeries(
     members.flatMap((t) => (t.id !== before.id ? [t] : stayed ? [{ ...t, date: before.date }] : []))
   )[0];
+  // An end date left on an older row isn't a stop, so it mustn't stop the
+  // series that row now stands for.
+  const oldMembers = recurring.value.filter((t) => t.id !== before.id && seriesKey(t) === seriesKey(before));
+  const stale = !!before.ends_on && recurringSeries([before, ...oldMembers])[0]?.id !== before.id;
+  if (stale && now?.id === before.id) {
+    const cleared = await store.transactions.setEndsOn(userId, before.id, null);
+    if (!cleared.ok) return cleared;
+  }
   if (!now || !was?.ends_on || was.id === now.id) return unchanged;
 
-  const carried = await carryEnd(store, userId, was.ends_on, now);
+  // When two stops meet, the earlier one wins.
+  const own = now.id === before.id && !stale ? before.ends_on : null;
+  const carried = own && own < was.ends_on
+    ? stored(true)
+    : await carryEnd(store, userId, was.ends_on, now);
   if (!carried.ok || !carried.value) return carried;
   return store.transactions.setEndsOn(userId, was.id, null);
 }

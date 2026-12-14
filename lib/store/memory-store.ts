@@ -598,7 +598,10 @@ export function createMemoryStore(options: MemoryOptions): Store {
           const wanted = new Set(ids);
           const rows = data.transactions.filter((t) => wanted.has(t.id) && t.user_id === userId);
           for (const t of rows) {
-            Object.assign(t, fields);
+            // Only these three, as the Supabase store does: older rows keep their own date and amount.
+            t.category_id = fields.category_id;
+            t.merchant = fields.merchant;
+            t.recurrence = fields.recurrence;
             // A one-off has nothing to end (transactions_ends_on_check).
             if (fields.recurrence === "once") t.ends_on = null;
           }
