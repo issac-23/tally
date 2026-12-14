@@ -61,8 +61,12 @@ export function RunwayProjection({
   }));
 
   return (
-    <div ref={ref} className="w-full" style={{ height: CHART_HEIGHT }}>
+    <div ref={ref} className="relative w-full" style={{ height: CHART_HEIGHT }}>
+      {/* Holds the chart's place until it has measured itself, so the card
+          never reads as an empty box on first paint. */}
+      {width === 0 && <ChartSkeleton />}
       {width > 0 && (
+        <div className="t-chart-reveal">
         <LineChart
           width={width}
           height={CHART_HEIGHT}
@@ -158,7 +162,31 @@ export function RunwayProjection({
             isAnimationActive={false}
           />
         </LineChart>
+        </div>
       )}
     </div>
+  );
+}
+
+function ChartSkeleton() {
+  return (
+    <svg
+      className="t-chart-skeleton absolute inset-0 h-full w-full"
+      viewBox="0 0 600 240"
+      preserveAspectRatio="none"
+      aria-hidden
+    >
+      {[40, 100, 160].map((y) => (
+        <line key={y} x1="64" x2="580" y1={y} y2={y} stroke="var(--color-border)" strokeWidth="1" />
+      ))}
+      <path
+        d="M64 52 C 180 66, 300 96, 580 150"
+        fill="none"
+        stroke="var(--color-border-strong)"
+        strokeWidth="2"
+        strokeDasharray="6 4"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }

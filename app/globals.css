@@ -377,3 +377,41 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.15;
   letter-spacing: -0.01em;
 }
+
+/* --- Dashboard motion ------------------------------------------------
+   Short, tied to a state change, off under reduced motion. Durations and
+   easing reuse the tabs tokens above. */
+
+/* Chart first draw: the plot wipes in left to right once it has measured. */
+.t-chart-reveal {
+  animation: t-chart-reveal calc(var(--tabs-dur) * 2) var(--tabs-ease) both;
+}
+@keyframes t-chart-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.t-chart-skeleton { animation: t-skeleton-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes t-skeleton-pulse { from { opacity: 0.5; } to { opacity: 1; } }
+
+/* Runway sentence: the figure fades in when it changes. */
+.t-fade-in { animation: t-fade-in var(--tabs-dur) var(--tabs-ease) both; }
+@keyframes t-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Cards on the dashboard rise in once, staggered by the inline --i. */
+.t-reveal {
+  animation: t-reveal calc(var(--tabs-dur) * 2) var(--tabs-ease) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@keyframes t-reveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-chart-reveal, .t-chart-skeleton, .t-fade-in, .t-reveal { animation: none !important; }
+}
+
+/* Minimum 44px hit area for touch; keeps the visual size of the control. */
+@media (max-width: 767px), (pointer: coarse) {
+  .touch-target { min-height: 44px; min-width: 44px; }
+}
