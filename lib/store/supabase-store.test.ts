@@ -107,6 +107,32 @@ describe("the Supabase store", () => {
     });
   });
 
+  it("adds many expenses in one insert, each under the user, and maps its rejection", async () => {
+    const fields = (amount: number) => ({
+      amount,
+      category_id: "c1",
+      description: null,
+      merchant: null,
+      date: "2026-05-15",
+      recurrence: "once" as const,
+    });
+    const { client, calls } = answering({});
+    expect(await createSupabaseStore(client).transactions.addMany("u1", [fields(1), fields(2)])).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(calls).toEqual([
+      "from(transactions)",
+      `insert(${JSON.stringify([{ user_id: "u1", ...fields(1) }, { user_id: "u1", ...fields(2) }])})`,
+    ]);
+
+    const capped = answering({ error: rowCap });
+    expect(await createSupabaseStore(capped.client).transactions.addMany("u1", [fields(1)])).toEqual({
+      ok: false,
+      error: { kind: "row-limit" },
+    });
+  });
+
   it("scopes a delete to the user and, for categories, to custom ones", async () => {
     const { client, calls } = answering({});
     await createSupabaseStore(client).categories.remove("u1", "c1");

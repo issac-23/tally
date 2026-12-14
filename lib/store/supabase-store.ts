@@ -319,6 +319,12 @@ export function createSupabaseStore(client: SupabaseClient): Store {
       add(userId, fields: TransactionFields) {
         return done(client.from("transactions").insert({ user_id: userId, ...fields }));
       },
+      addMany(userId, rows: TransactionFields[]) {
+        // One statement, so Postgres saves all of the rows or none of them.
+        return done(
+          client.from("transactions").insert(rows.map((fields) => ({ user_id: userId, ...fields })))
+        );
+      },
       async update(userId, id, fields: TransactionFields) {
         // Without .select() a wrong id would report success against zero rows.
         const { data, error } = await client

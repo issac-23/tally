@@ -145,6 +145,8 @@ export interface Store {
     listRecent(count: number): Promise<StoreResult<TransactionRecord[]>>;
     get(userId: string, id: string): Promise<StoreResult<TransactionRecord | null>>;
     add(userId: string, fields: TransactionFields): Promise<StoreResult<void>>;
+    /** All of the rows in one write, or none of them when it fails. */
+    addMany(userId: string, rows: TransactionFields[]): Promise<StoreResult<void>>;
     /** False when no expense of the user's has that id. */
     update(
       userId: string,

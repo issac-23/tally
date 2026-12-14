@@ -6,14 +6,18 @@
  * stored. The import never takes the preview's word for it; the browser only
  * ever sends the text back.
  *
- * The store has no multi-row transaction, so rows go in one at a time through
- * createTransaction. When one fails the import stops there and says how far it
- * got, rather than hiding a half-finished import. Running the same file again
+ * Rows go in, in file order, as inserts of up to IMPORT_CHUNK_SIZE rows each,
+ * so a full file is a handful of round trips rather than thousands. A chunk is
+ * one insert: all of it is saved or none. A row logged into a stopped series
+ * still goes in alone through createTransaction, which carries the stop onto
+ * it. When a write fails the import stops there and says how far it got,
+ * rather than hiding a half-finished import. Running the same file again
  * finishes the job: rows that made it in are skipped as duplicates.
  */
 
 import type { StoreError } from "@/lib/store/types";
 import { latestDayOnEarth } from "@/lib/utils/calendar";
+import { seriesKey } from "@/lib/utils/recurrence";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
 import {
   readImportFile,
@@ -24,8 +28,12 @@ import {
   validateTransactionInput,
   type TransactionFields,
 } from "@/lib/utils/transaction-input";
+import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { createTransaction } from "./transaction";
 import { failStore, type Store } from "./write";
+
+/** Rows per insert. A full file (MAX_IMPORT_ROWS) is four of them. */
+export const IMPORT_CHUNK_SIZE = 500;
 
 /** How many of the rows to add the preview shows. */
 export const PREVIEW_SAMPLE_SIZE = 20;
@@ -148,26 +156,78 @@ export async function importTransactions(
   const { toAdd, duplicates, rejected } = planned;
 
   let added = 0;
+  const stop = (line: number, error: string): ImportResult => ({
+    ok: false,
+    added,
+    duplicates,
+    rejected,
+    stoppedAt: line,
+    // Nothing written means nothing to explain beyond the reason.
+    error:
+      added === 0
+        ? error
+        : `Added ${added} of ${toAdd.length}, then stopped at line ${line}: ${error} ` +
+          "Importing the same file again is safe: the rows already added are skipped as duplicates.",
+  });
+
+  // What createTransaction checks per row, once per category: the first row
+  // to use one it turns down is where the import stops.
+  const checked = new Set<string>();
   for (const row of toAdd) {
-    const { line } = row;
-    // Validated again inside, which also re-checks the category is usable.
-    const result = await createTransaction(store, userId, row);
-    if (!result.ok) {
-      return {
-        ok: false,
-        added,
-        duplicates,
-        rejected,
-        stoppedAt: line,
-        // Nothing written means nothing to explain beyond the reason.
-        error:
-          added === 0
-            ? result.error
-            : `Added ${added} of ${toAdd.length}, then stopped at line ${line}: ${result.error} ` +
-              "Importing the same file again is safe: the rows already added are skipped as duplicates.",
-      };
+    if (checked.has(row.category_id)) continue;
+    if (!(await canUseCategory(store, userId, row.category_id))) {
+      return stop(row.line, CATEGORY_UNAVAILABLE_MESSAGE);
     }
+    checked.add(row.category_id);
+  }
+
+  // Only a series with a stop on it needs createTransaction's extra work. A
+  // failed read sends every recurring row that way, as createTransaction
+  // would cope with it.
+  const recurring = await store.transactions.listRecurring();
+  const stopped = recurring.ok
+    ? new Set(recurring.value.filter((t) => t.ends_on).map(seriesKey))
+    : null;
+
+  let pending: ImportPreviewRow[] = [];
+  const flush = async (): Promise<ImportResult | null> => {
+    if (pending.length === 0) return null;
+    const chunk = pending;
+    pending = [];
+    const result = await store.transactions.addMany(userId, chunk.map(fieldsOf));
+    if (!result.ok) {
+      const failed = failStore("importTransactions", result.error, {
+        rowLimit: rowLimitMessage(MAX_TRANSACTIONS, "expenses"),
+      });
+      return stop(chunk[0].line, failed.ok ? GENERIC_ERROR : failed.error);
+    }
+    added += chunk.length;
+    return null;
+  };
+
+  for (const row of toAdd) {
+    const alone =
+      row.recurrence !== "once" && (stopped === null || stopped.has(seriesKey(row)));
+    if (!alone) {
+      pending.push(row);
+      if (pending.length === IMPORT_CHUNK_SIZE) {
+        const failed = await flush();
+        if (failed) return failed;
+      }
+      continue;
+    }
+    // Rows before it go in first, so the file's order holds.
+    const failed = await flush();
+    if (failed) return failed;
+    const result = await createTransaction(store, userId, fieldsOf(row));
+    if (!result.ok) return stop(row.line, result.error);
     added++;
   }
-  return { ok: true, added, duplicates, rejected };
+  return (await flush()) ?? { ok: true, added, duplicates, rejected };
+}
+
+/** The row as the store takes it, without the preview's extras. */
+function fieldsOf(row: ImportPreviewRow): TransactionFields {
+  const { amount, category_id, description, merchant, date, recurrence } = row;
+  return { amount, category_id, description, merchant, date, recurrence };
 }

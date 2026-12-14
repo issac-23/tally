@@ -529,6 +529,31 @@ export function createMemoryStore(options: MemoryOptions): Store {
           return stored(undefined);
         }),
 
+      addMany: (userId, rows) =>
+        write(userId, () => {
+          // Every row is checked as add would check it before any is kept: one
+          // insert statement saves all of its rows or none.
+          const count = mine(data.transactions).length;
+          for (const [i, fields] of rows.entries()) {
+            if (!categoryUsable(userId, fields.category_id)) {
+              return storeFailed({ kind: "category-unavailable" });
+            }
+            if (count + i >= MAX_TRANSACTIONS) return rowLimit();
+            const bad = transactionViolation(fields);
+            if (bad) return bad;
+          }
+          for (const fields of rows) {
+            data.transactions.push({
+              id: `mem-tx-${++sequence}`,
+              user_id: userId,
+              ...fields,
+              amount: cents(fields.amount),
+              created_at: createdNow(),
+            });
+          }
+          return stored(undefined);
+        }),
+
       update: (userId, id, fields) =>
         write(userId, () => {
           const row = data.transactions.find((t) => t.id === id && t.user_id === userId);
