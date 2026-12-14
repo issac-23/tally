@@ -1,62 +1,147 @@
 @import "tailwindcss";
 
+/* Colour tokens are plain custom properties, not @theme ones, so the dark
+   set below can swap them at runtime. Every component reads them through
+   arbitrary values like bg-[var(--color-surface)]. */
+:root {
+  color-scheme: light;
+
+  /* ---------- Surface: chart paper ---------- */
+  --color-background: #E6ECE4;
+  --color-surface: #DAE2D7;
+  --color-surface-raised: #EFF3EC;
+  --grid-fine: #d4ddd1;
+  --grid-major: #c5d1c1;
+
+  /* ---------- Content: ink ---------- */
+  --color-foreground: #14202B;
+  --color-foreground-muted: #4F5B66;
+  /* Decoration only: empty-state icons, rules, idle affordances. Text uses
+     foreground-muted, which clears 4.5:1 on the paper. */
+  --color-foreground-subtle: #7A8590;
+
+  /* ---------- Hairlines (ink-tinted) ---------- */
+  --color-border: rgb(20 32 43 / 0.16);
+  --color-border-strong: rgb(20 32 43 / 0.34);
+
+  /* ---------- Pen: trace, primary action, focus ---------- */
+  --color-brand: #1F4FBF;
+  --color-brand-light: #2D5FD3;
+  --color-brand-subtle: #D2DCEF;
+  --color-on-brand: #FFFFFF;
+
+  /* ---------- Status: runway health, spending deltas, depletion only ---------- */
+  --color-status-green: #0B6B45;
+  --color-status-green-bg: #D3E6D6;
+  --color-status-yellow: #7D6000;
+  --color-status-yellow-bg: #EFE8C8;
+  --color-status-orange: #A4460C;
+  --color-status-orange-bg: #F1DFCF;
+  --color-status-red: #B42318;
+  --color-status-red-bg: #F3D9D4;
+
+  /* ---------- Chart palette: categories, never health ---------- */
+  --color-chart-1: #1F4FBF;
+  --color-chart-2: #14202B;
+  --color-chart-3: #6F8FD8;
+  --color-chart-4: #5A6F7D;
+  --color-chart-5: #8C7A5B;
+  --color-chart-6: #3C5A7A;
+  --color-chart-7: #A3ADB4;
+  --color-chart-8: #6E5A84;
+}
+
+/* Dark: follows the system unless Light was picked, or is forced by Dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-background: #14181D;
+    --color-surface: #1D232A;
+    --color-surface-raised: #191E24;
+    --grid-fine: #1f262d;
+    --grid-major: #29323b;
+    --color-foreground: #ECE9E1;
+    --color-foreground-muted: #A9B0B6;
+    --color-foreground-subtle: #6C757E;
+    --color-border: rgb(236 233 225 / 0.13);
+    --color-border-strong: rgb(236 233 225 / 0.28);
+    --color-brand: #7FA2FF;
+    --color-brand-light: #9DB8FF;
+    --color-brand-subtle: #22304F;
+    --color-on-brand: #0E1420;
+    --color-status-green: #5CC98F;
+    --color-status-green-bg: #17291F;
+    --color-status-yellow: #E3B94A;
+    --color-status-yellow-bg: #2A2414;
+    --color-status-orange: #F0904F;
+    --color-status-orange-bg: #2E1F14;
+    --color-status-red: #FF7A6B;
+    --color-status-red-bg: #331A17;
+    --color-chart-1: #7FA2FF;
+    --color-chart-2: #ECE9E1;
+    --color-chart-3: #4D6FC4;
+    --color-chart-4: #8E9CA7;
+    --color-chart-5: #B8A27A;
+    --color-chart-6: #6F8FB0;
+    --color-chart-7: #5B646C;
+    --color-chart-8: #A48FC0;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #14181D;
+  --color-surface: #1D232A;
+  --color-surface-raised: #191E24;
+  --grid-fine: #1f262d;
+  --grid-major: #29323b;
+  --color-foreground: #ECE9E1;
+  --color-foreground-muted: #A9B0B6;
+  --color-foreground-subtle: #6C757E;
+  --color-border: rgb(236 233 225 / 0.13);
+  --color-border-strong: rgb(236 233 225 / 0.28);
+  --color-brand: #7FA2FF;
+  --color-brand-light: #9DB8FF;
+  --color-brand-subtle: #22304F;
+  --color-on-brand: #0E1420;
+  --color-status-green: #5CC98F;
+  --color-status-green-bg: #17291F;
+  --color-status-yellow: #E3B94A;
+  --color-status-yellow-bg: #2A2414;
+  --color-status-orange: #F0904F;
+  --color-status-orange-bg: #2E1F14;
+  --color-status-red: #FF7A6B;
+  --color-status-red-bg: #331A17;
+  --color-chart-1: #7FA2FF;
+  --color-chart-2: #ECE9E1;
+  --color-chart-3: #4D6FC4;
+  --color-chart-4: #8E9CA7;
+  --color-chart-5: #B8A27A;
+  --color-chart-6: #6F8FB0;
+  --color-chart-7: #5B646C;
+  --color-chart-8: #A48FC0;
+}
+
 @theme inline {
-  /* ---------- Surface (backgrounds) ---------- */
-  --color-background: #FDFCFB;
-  --color-surface: #F5F4F2;
-  --color-surface-raised: #FFFFFF;
-
-  /* ---------- Content (text) ---------- */
-  --color-foreground: #1A1A1A;
-  --color-foreground-muted: #6B7280;
-  /* Decoration only — empty-state icons, rules, idle affordances. At 3.2:1 on
-     the page background it clears the non-text threshold but not the 4.5:1
-     body-text one, so text uses foreground-muted instead. */
-  --color-foreground-subtle: #8A9099;
-
-  /* ---------- Borders ---------- */
-  --color-border: #E5E7EB;
-  --color-border-strong: #D1D5DB;
-
-  /* ---------- Brand ---------- */
-  --color-brand: #D4762C;
-  --color-brand-light: #E89455;
-  --color-brand-subtle: #FDF0E5;
-
-  /* ---------- Status (runway gradient) ---------- */
-  --color-status-green: #059669;
-  --color-status-green-bg: #D1FAE5;
-  --color-status-yellow: #C49A0A;
-  --color-status-yellow-bg: #FEF9E7;
-  --color-status-orange: #C75C1A;
-  --color-status-orange-bg: #FEF0E5;
-  --color-status-red: #DC2626;
-  --color-status-red-bg: #FEE2E2;
-
-  /* ---------- Chart palette (8 distinct tones) ---------- */
-  --color-chart-1: #D4762C;
-  --color-chart-2: #E89455;
-  --color-chart-3: #059669;
-  --color-chart-4: #C49A0A;
-  --color-chart-5: #6B7280;
-  --color-chart-6: #DC2626;
-  --color-chart-7: #5A8A9A;
-  --color-chart-8: #A0728A;
-
   /* ---------- Typography scale ---------- */
-  /* Display sits a few steps above the modular scale on purpose so dashboard
-     headings feel like real page anchors. h1 and h2 stay on the 1.125 ratio. */
   --text-display: 30px;
-  --text-h1: 20.25px;
+  --text-h1: 22px;
   --text-h2: 18px;
 
   /* ---------- Font families ---------- */
-  --font-sans: var(--font-dm-sans);
-  --font-display: var(--font-playfair);
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-barlow-condensed);
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
+/* The ground is chart paper: fine 16px rules under major 80px ones. */
 body {
-  background: var(--color-background);
+  background-color: var(--color-background);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-fine) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-fine) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
   color: var(--color-foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 16px;
@@ -64,7 +149,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-:where(a, button, input, select, textarea):focus-visible {
+:where(a, button, input, select, textarea, [role="slider"]):focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
@@ -72,6 +157,16 @@ body {
 ::selection {
   background: var(--color-brand-subtle);
   color: var(--color-foreground);
+}
+
+/* Small uppercase instrument labels. */
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-foreground-muted);
 }
 
 /* The primary action, defined once. Four screens had hand-rolled copies of
@@ -84,7 +179,7 @@ body {
   gap: 0.5rem;
   border-radius: 0.25rem;
   background-color: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-on-brand);
   font-weight: 500;
   transition: background-color 150ms ease;
 }
@@ -164,7 +259,7 @@ input[type="number"]::-webkit-inner-spin-button {
   align-items: center;
   gap: 3px;
   padding: 3px;
-  border-radius: 48px;
+  border-radius: 3px;
   background: var(--tabs-bar-bg);
 }
 .t-tab {
@@ -176,7 +271,7 @@ input[type="number"]::-webkit-inner-spin-button {
   padding: 4px 12px;
   color: var(--tabs-text-muted);
   cursor: pointer;
-  border-radius: 48px;
+  border-radius: 3px;
   z-index: 1;
   transition: color var(--tabs-dur) var(--tabs-ease);
 }
@@ -191,7 +286,7 @@ input[type="number"]::-webkit-inner-spin-button {
   height: 30px;
   width: 0;
   background: var(--tabs-pill-bg);
-  border-radius: 48px;
+  border-radius: 3px;
   transform: translateX(0);
   transition:
     transform var(--tabs-dur) var(--tabs-ease),
@@ -326,56 +421,13 @@ input[type="number"]::-webkit-inner-spin-button {
   .t-success-check svg path { animation: none !important; stroke-dashoffset: 0 !important; }
 }
 
-/* Range input. Every value here is a standard one — `appearance: none` and
-   nothing else — because the build silently drops rules whose only
-   declarations use non-standard values (see the number-spinner note above). */
-input[type="range"] {
-  appearance: none;
-  width: 100%;
-  height: 1.25rem;
-  background: transparent;
-  cursor: pointer;
-}
-input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-top: -7px;
-  border-radius: 50%;
-  background: var(--color-brand);
-  border: 2px solid var(--color-surface-raised);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-}
-input[type="range"]:active::-webkit-slider-thumb {
-  background: var(--color-brand-light);
-}
-input[type="range"]::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-input[type="range"]::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--color-brand);
-  border: 2px solid var(--color-surface-raised);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-}
-
-/* Display headings use Playfair via the .font-display class.
-   Tighter line-height since serif display fonts run tall. */
+/* Headings and money numerals use Barlow Condensed via .font-display. */
 .font-display {
-  font-family: var(--font-display), Georgia, serif;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 /* --- Dashboard motion ------------------------------------------------

@@ -31,7 +31,7 @@ export function BreakdownTabs({ category, merchant }: BreakdownTabsProps) {
             aria-selected={tab === t.id}
             aria-controls="breakdown-panel"
             onClick={() => setTab(t.id)}
-            className={`touch-target rounded-full px-4 text-sm font-medium transition-colors ${
+            className={`touch-target rounded px-4 text-sm font-medium transition-colors ${
               tab === t.id
                 ? "bg-[var(--color-brand-subtle)] text-[var(--color-brand)]"
                 : "text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)]"
