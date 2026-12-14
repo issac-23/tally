@@ -51,7 +51,8 @@ export function RepeatControl({ id, endedOn }: RepeatControlProps) {
       ) : (
         <>
           <p className="text-sm text-[var(--color-foreground-muted)]">
-            Cancelled it? Stop counting it toward your runway and keep the history.
+            Cancelled it? Stop counting it toward your runway and keep the history. Editing it
+            later keeps it stopped, but logging it again after today starts it up again.
           </p>
           <button
             type="button"
