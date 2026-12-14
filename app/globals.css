@@ -415,3 +415,7 @@ input[type="range"]::-moz-range-thumb {
 @media (max-width: 767px), (pointer: coarse) {
   .touch-target { min-height: 44px; min-width: 44px; }
 }
+
+/* The stretched mobile nav row is a touch surface: full 44px tabs. */
+.t-tabs--stretch .t-tab,
+.t-tabs--stretch .t-tabs-pill { height: 44px; }

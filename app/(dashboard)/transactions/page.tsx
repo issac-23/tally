@@ -30,7 +30,7 @@ export default async function TransactionsPage() {
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Link
               href="/transactions/new"
-              className="btn-primary w-full px-4 py-2 text-sm sm:w-auto"
+              className="btn-primary touch-target w-full px-4 py-2 text-sm sm:w-auto"
             >
               + Add expense
             </Link>

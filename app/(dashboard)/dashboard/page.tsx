@@ -78,10 +78,10 @@ export default async function DashboardPage() {
           </div>
           <Link
             href="/transactions/new"
-            className="btn-primary w-full px-4 py-2.5 text-sm sm:w-auto"
+            className="btn-primary touch-target w-full px-4 py-2.5 text-sm sm:w-auto"
           >
             <Plus size={16} />
-            New expense
+            Add expense
           </Link>
         </section>
 
@@ -156,7 +156,7 @@ export default async function DashboardPage() {
             {recent.length > 0 && (
               <Link
                 href="/transactions"
-                className="shrink-0 text-sm text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
+                className="touch-target -mr-2 inline-flex shrink-0 items-center justify-center px-2 text-sm text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
               >
                 See all →
               </Link>

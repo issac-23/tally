@@ -40,7 +40,7 @@ export function SignOutButton({ demo = false }: { demo?: boolean }) {
     return (
       <a
         href="/demo/exit"
-        className="text-sm text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
+        className="touch-target -mr-2 inline-flex items-center justify-center px-2 text-sm text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
       >
         Exit demo
       </a>
@@ -51,7 +51,7 @@ export function SignOutButton({ demo = false }: { demo?: boolean }) {
     <button
       onClick={handleSignOut}
       disabled={loading}
-      className="text-sm text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors disabled:opacity-60"
+      className="touch-target -mr-2 inline-flex items-center justify-center px-2 text-sm text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors disabled:opacity-60"
     >
       {loading ? "Signing out..." : "Sign out"}
     </button>
