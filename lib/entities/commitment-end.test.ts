@@ -406,3 +406,87 @@ describe("keeping a stop when an edit makes a row join a stopped series", () => 
     expect(await monthly(store, "2026-11-26")).toBe(30);
   });
 });
+
+// An edit that brings an end date into a series as its newest row (#155).
+// Ways that could go wrong:
+// - an end date left on an older row (a stop since resumed by a later row)
+//   comes along when that row is renamed alone into another series and
+//   becomes its newest, so it stops a series nobody stopped
+// - same through a category change, with no series there yet
+// - same when the older row is re-dated past the newest row of its own series
+// - a stopped newest row renamed into another stopped series as its newest
+//   takes that series' later end date, so it counts on past its own stop:
+//   when two stops meet the earlier end wins
+// - the other way round the later own end must give way to the earlier stop
+// - a stopped row renamed into a series that isn't stopped keeps its own end
+// The in-memory retag may also move dates and amounts of the earlier rows it
+// retags, so these only rename rows that have no earlier rows to retag.
+// Failed before the fix (`npx vitest run lib/entities/commitment-end.test.ts`):
+// - drops an end date left on an older row renamed alone into another series
+// - drops an end date left on an older row moved alone by category
+// - drops an end date left on an older row re-dated to be the newest
+// - keeps the earlier end when a stopped row is renamed into a series stopped later
+// Guards: the last two tests passed before the fix too.
+describe("keeping a stop when an edit brings an end date into a series", () => {
+  const STOP = "2026-11-27";
+  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
+  const row = (id: string, date: string, over: Record<string, unknown>) => ({
+    id, user_id: USER, amount: 15, description: null, merchant: "Netflix", category_id: "cat-fun",
+    date, recurrence: "monthly", created_at: `${date}T00:00:00Z`, ...over,
+  });
+
+  it("drops an end date left on an older row renamed alone into another series", async () => {
+    const { store, data } = seed();
+    data.transactions[1].ends_on = STOP;
+    data.transactions.push(row("h", "2026-09-15", { merchant: "Hulu" }));
+    await updateTransaction(store, USER, "t2", { ...fields("Hulu"), date: "2026-10-01" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null], ["h", null]]);
+    // Netflix (t3) and Hulu (t2) both still count.
+    expect(await monthly(store, STOP)).toBe(30);
+  });
+
+  it("drops an end date left on an older row moved alone by category", async () => {
+    const { store, data } = seed();
+    data.transactions[1].ends_on = STOP;
+    await updateTransaction(store, USER, "t2", { ...fields("Netflix"), category_id: "cat-other", date: "2026-10-01" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null]]);
+    expect(await monthly(store, STOP)).toBe(30);
+  });
+
+  it("drops an end date left on an older row re-dated to be the newest", async () => {
+    const { store, data } = seed();
+    data.transactions[1].ends_on = STOP;
+    await updateTransaction(store, USER, "t2", { ...fields("Netflix"), date: "2026-11-15" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null]]);
+    expect(await monthly(store, STOP)).toBe(15);
+  });
+
+  it("keeps the earlier end when a stopped row is renamed into a series stopped later", async () => {
+    const { store, data } = seed();
+    data.transactions.push(row("h", "2026-11-15", { merchant: "Hulu", ends_on: "2026-11-20" }));
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "h", { ...fields("Netflix"), date: "2026-11-15" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null], ["h", "2026-11-20"]]);
+    expect(await monthly(store, "2026-11-19")).toBe(15);
+    expect(await monthly(store, "2026-11-20")).toBe(0);
+  });
+
+  // Guards: these passed before the fix too.
+  it("takes the series' earlier stop when a row stopped later is renamed into it", async () => {
+    const { store, data } = seed();
+    data.transactions.push(row("h", "2026-11-15", { merchant: "Hulu", ends_on: "2026-12-05" }));
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "h", { ...fields("Netflix"), date: "2026-11-15" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null], ["h", STOP]]);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("keeps its own end when a stopped row is renamed into a series that isn't stopped", async () => {
+    const { store, data } = seed();
+    data.transactions.push(row("h", "2026-11-15", { merchant: "Hulu", ends_on: "2026-11-20" }));
+    await updateTransaction(store, USER, "h", { ...fields("Netflix"), date: "2026-11-15" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null], ["h", "2026-11-20"]]);
+    expect(await monthly(store, "2026-11-19")).toBe(15);
+    expect(await monthly(store, "2026-11-20")).toBe(0);
+  });
+});
