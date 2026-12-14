@@ -81,7 +81,7 @@ describe("createReadOnlyDemoStore", () => {
     expect(all.value.length).toBeGreaterThan(20);
     expect(income.value.length).toBeGreaterThanOrEqual(2);
     // The demo has no pay days set, so its upcoming list is as before.
-    expect(income.value.map((s) => s.pay_on ?? null)).toEqual(income.value.map(() => null));
+    expect(income.value.every((s) => !s.pay_on)).toBe(true);
     expect(visible.value.some((c) => c.is_preset)).toBe(true);
     expect(custom.value.length).toBeGreaterThanOrEqual(2);
   });
