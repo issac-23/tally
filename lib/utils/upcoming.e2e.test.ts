@@ -474,7 +474,8 @@ describe("the next 30 days, through loadFinancialPicture", () => {
  *    to Feb 28, yearly);
  *  - starts_on or created_at wins over pay_on;
  *  - a pay_on years back is stepped wrong, or only its first steps are listed;
- *  - a pay_on in the future lists dates before it;
+ *  - a pay_on in the future hides the earlier pay days of its running cadence,
+ *    or lists any before starts_on;
  *  - pay days after ends_on are listed, or the one on ends_on itself is dropped.
  * Each pay_on below is out of phase with its created_at and starts_on, so the
  * old anchor gives different dates.
@@ -534,16 +535,30 @@ describe("pay day (pay_on), through loadFinancialPicture", () => {
       ],
     },
     {
-      name: "a pay_on in the future lists from it and nothing before",
+      name: "a pay_on in the future keeps the earlier pay days of its cadence",
       incomeSources: () => [
-        paid("New contract", 2000, "monthly", { pay_on: "2027-02-09" }),
-        paid("Tutoring", 80, "biweekly", { pay_on: "2027-02-03" }),
+        paid("New contract", 2000, "monthly", { pay_on: "2027-03-09" }),
+        paid("Tutoring", 80, "biweekly", { pay_on: "2027-03-19" }),
+        // Fridays, weeks past the window's end.
+        paid("Wages", 500, "weekly", { pay_on: "2027-03-12" }),
+        // A Feb 29 pay day moved back a year still clamps to Feb 28.
+        paid("Leap bonus", 100, "yearly", { pay_on: "2028-02-29" }),
       ],
       expected: [
-        "2027-02-03 income Tutoring 80",
+        "2027-02-05 income Tutoring 80",
+        "2027-02-05 income Wages 500",
         "2027-02-09 income New contract 2000",
-        "2027-02-17 income Tutoring 80",
+        "2027-02-12 income Wages 500",
+        "2027-02-19 income Tutoring 80",
+        "2027-02-19 income Wages 500",
+        "2027-02-26 income Wages 500",
+        "2027-02-28 income Leap bonus 100",
       ],
+    },
+    {
+      name: "a future pay_on still starts no earlier than starts_on",
+      incomeSources: () => [paid("Wages", 500, "weekly", { pay_on: "2027-03-12", starts_on: "2027-02-15" })],
+      expected: ["2027-02-19 income Wages 500", "2027-02-26 income Wages 500"],
     },
     {
       name: "nothing after ends_on, and a pay day on ends_on itself is paid",
