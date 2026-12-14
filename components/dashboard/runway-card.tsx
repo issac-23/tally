@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { RunwayInfo, RunwayStatus } from "@/types";
 import { formatCurrency } from "@/lib/utils/format";
+import { RUNWAY_THRESHOLDS } from "@/lib/utils/runway";
 
 interface RunwayCardProps {
   runway: RunwayInfo;
@@ -130,6 +131,12 @@ export function RunwayCard({
             }}
           />
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-[var(--color-foreground-muted)]">
+          Healthy {RUNWAY_THRESHOLDS.GREEN_MIN}+ months · Watch{" "}
+          {RUNWAY_THRESHOLDS.YELLOW_MIN}–{RUNWAY_THRESHOLDS.GREEN_MIN} · Tight{" "}
+          {RUNWAY_THRESHOLDS.ORANGE_MIN}–{RUNWAY_THRESHOLDS.YELLOW_MIN} ·
+          Critical under {RUNWAY_THRESHOLDS.ORANGE_MIN}
+        </p>
       </div>
 
       {/* Recommended budget + current spend, two-column footer */}
@@ -141,6 +148,10 @@ export function RunwayCard({
           <p className="font-display text-h1 text-[var(--color-foreground)] mt-1">
             {formatCurrency(runway.monthly_budget_limit)}
             <span className="text-sm text-[var(--color-foreground-muted)] font-sans ml-1">/mo</span>
+          </p>
+          <p className="mt-1 text-xs leading-snug text-[var(--color-foreground-muted)]">
+            Your monthly income plus a twelfth of your savings, so savings last
+            a year at this pace.
           </p>
         </div>
         <div>

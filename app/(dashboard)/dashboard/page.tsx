@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { CSSProperties } from "react";
 import { Inbox, Plus } from "lucide-react";
 import { resolveSession, viewerTimeZone } from "@/lib/session";
 import { RunwayCard } from "@/components/dashboard/runway-card";
@@ -7,6 +8,7 @@ import { SavingsProjectionSection } from "@/components/dashboard/savings-project
 import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
 import { BudgetPanel } from "@/components/dashboard/budget-panel";
 import { CommittedPanel } from "@/components/dashboard/committed-panel";
+import { BreakdownTabs } from "@/components/dashboard/breakdown-tabs";
 import { UpcomingPanel } from "@/components/dashboard/upcoming-panel";
 import { TransactionRow } from "@/components/dashboard/transaction-row";
 import { formatCurrency } from "@/lib/utils/format";
@@ -84,16 +86,19 @@ export default async function DashboardPage() {
         </section>
 
         {/* Runway + today/week/month on the left, projection chart on the right */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <section
+          className="t-reveal grid grid-cols-1 lg:grid-cols-3 gap-4"
+          style={{ "--i": 1 } as CSSProperties}
+        >
           <div className="lg:col-span-1 space-y-4">
             <RunwayCard runway={runway} hasSpendingData={hasSpendingData} />
-            {/* "Last 7 / 30 days" rather than "This week / month": the util
-                measures trailing windows, not calendar periods. It also stops
-                the longest label wrapping in a 3-up grid on a phone. */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* "Last 7 days" rather than "This week": the util measures a
+                trailing window, not a calendar week. The 30 day total is the
+                "Currently spending" figure on the runway card, so it isn't
+                repeated here. */}
+            <div className="grid grid-cols-2 gap-3">
               <SummaryCard label="Today" amount={summary.today} />
               <SummaryCard label="Last 7 days" amount={summary.this_week} />
-              <SummaryCard label="Last 30 days" amount={summary.this_month} />
             </div>
           </div>
           <div className="lg:col-span-2">
@@ -110,28 +115,37 @@ export default async function DashboardPage() {
 
         {/* Sits directly under the runway, because it explains the burn rate
             the runway is built on: how much of it you can't choose. */}
-        <CommittedPanel summary={commitments} />
+        <div className="t-reveal" style={{ "--i": 2 } as CSSProperties}>
+          <CommittedPanel summary={commitments} />
+        </div>
+
+        {/* Secondary tier: the next 30 days as a strip, then the detail. */}
+        <div
+          className="t-reveal space-y-6 sm:space-y-8"
+          style={{ "--i": 3 } as CSSProperties}
+        >
+        <UpcomingPanel summary={upcoming} />
 
         <BudgetPanel budgets={budgets} />
 
-        <UpcomingPanel summary={upcoming} />
-
-        {/* Spending breakdowns side by side */}
-        {/* items-start so the shorter card keeps its own height instead of
-            stretching to match its neighbour and trailing empty space. */}
-        <section className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-          <SpendingBreakdown
-            title="Spending by category"
-            slices={categorySlices}
-            comparison={periodComparison}
-          />
-          <SpendingBreakdown
-            title="Spending by merchant"
-            slices={merchantSlices}
-            maxItems={8}
-            emptyMessage="No merchants tracked yet. Add a merchant when you log an expense to see this break down."
-          />
-        </section>
+        <BreakdownTabs
+          category={
+            <SpendingBreakdown
+              title="Spending by category"
+              slices={categorySlices}
+              comparison={periodComparison}
+            />
+          }
+          merchant={
+            <SpendingBreakdown
+              title="Spending by merchant"
+              slices={merchantSlices}
+              maxItems={8}
+              emptyMessage="No merchants tracked yet. Add a merchant when you log an expense to see this break down."
+            />
+          }
+        />
+        </div>
 
         {/* Recent transactions */}
         <section className="space-y-3">

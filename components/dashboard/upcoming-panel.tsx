@@ -1,4 +1,4 @@
-import { CalendarClock, TrendingUp } from "lucide-react";
+import { CalendarClock, ChevronDown, TrendingUp } from "lucide-react";
 import type { UpcomingSummary } from "@/lib/utils/upcoming";
 import { formatDayKey } from "@/lib/utils/calendar";
 import { formatCurrency } from "@/lib/utils/format";
@@ -8,123 +8,117 @@ interface UpcomingPanelProps {
   summary: UpcomingSummary;
 }
 
+/**
+ * A one-line strip with the 30-day totals; the itemised list opens from it.
+ * A native <details>, so it works without script and keyboard users get it
+ * for free.
+ */
 export function UpcomingPanel({ summary }: UpcomingPanelProps) {
   const { items, charges, income, net } = summary;
 
   if (items.length === 0) {
     return (
-      <section className="rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-6 text-center sm:p-8">
+      <section className="flex items-center gap-3 rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-3">
         <CalendarClock
-          size={28}
-          className="mx-auto text-[var(--color-foreground-subtle)]"
+          size={18}
+          className="shrink-0 text-[var(--color-foreground-subtle)]"
           aria-hidden
         />
-        <h2 className="mt-3 font-medium text-[var(--color-foreground)]">
+        <h2 className="text-sm font-medium text-[var(--color-foreground)]">
           Next 30 days
         </h2>
-        <p className="mt-1 text-sm text-[var(--color-foreground-muted)]">
-          Nothing recurring is due in the next 30 days.
+        <p className="text-sm text-[var(--color-foreground-muted)]">
+          Nothing recurring is due.
         </p>
       </section>
     );
   }
 
   return (
-    <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 sm:p-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2 className="font-display text-h1 text-[var(--color-foreground)]">
-          Next 30 days
-        </h2>
-        <p className="text-sm text-[var(--color-foreground-muted)]">
-          {items.length} recurring {items.length === 1 ? "item" : "items"}
-        </p>
-      </div>
+    <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)]">
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6 [&::-webkit-details-marker]:hidden">
+          <h2 className="font-display text-lg text-[var(--color-foreground)]">
+            Next 30 days
+          </h2>
+          <p className="text-sm tabular-nums text-[var(--color-foreground-muted)]">
+            {items.length} recurring · Charges {formatCurrency(charges)} ·
+            Income {formatCurrency(income)} ·{" "}
+            <span className="font-semibold text-[var(--color-foreground)]">
+              Net {net < 0 ? "−" : ""}
+              {formatCurrency(Math.abs(net))}
+            </span>
+          </p>
+          <ChevronDown
+            size={16}
+            aria-hidden
+            className="ml-auto shrink-0 text-[var(--color-foreground-muted)] transition-transform group-open:rotate-180"
+          />
+        </summary>
 
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="Upcoming recurring charges and income"
-        className="mt-5 max-h-96 overflow-y-auto"
-      >
-        <ul className="divide-y divide-[var(--color-border)]">
-          {items.map((item) => {
-            const isIncome = item.kind === "income";
-            return (
-              <li key={item.key} className="flex items-center gap-3 py-2.5 first:pt-0">
-                <time
-                  dateTime={item.date}
-                  className="w-14 shrink-0 text-sm tabular-nums text-[var(--color-foreground-muted)]"
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Upcoming recurring charges and income"
+          className="max-h-96 overflow-y-auto border-t border-[var(--color-border)] px-4 py-4 sm:px-6"
+        >
+          <ul className="divide-y divide-[var(--color-border)]">
+            {items.map((item) => {
+              const isIncome = item.kind === "income";
+              return (
+                <li
+                  key={item.key}
+                  className="flex items-center gap-3 py-2.5 first:pt-0"
                 >
-                  {formatDayKey(item.date)}
-                </time>
-
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded"
-                  style={{
-                    backgroundColor:
-                      !isIncome && item.category?.color
-                        ? `${item.category.color}1A`
-                        : "var(--color-surface)",
-                    color:
-                      (!isIncome && item.category?.color) ||
-                      "var(--color-foreground-muted)",
-                  }}
-                >
-                  {isIncome ? (
-                    <TrendingUp size={15} aria-hidden />
-                  ) : (
-                    <CategoryIcon name={item.category?.icon} size={15} />
-                  )}
-                </span>
-
-                <p className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--color-foreground)]">
-                  {item.label}
-                </p>
-
-                <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-[var(--color-foreground)]">
-                  <span className="sr-only">{isIncome ? "Income " : "Charge "}</span>
-                  <span
-                    className={
-                      isIncome ? "text-[var(--color-status-green)]" : undefined
-                    }
+                  <time
+                    dateTime={item.date}
+                    className="w-14 shrink-0 text-sm tabular-nums text-[var(--color-foreground-muted)]"
                   >
-                    {isIncome ? "+" : "−"}
-                    {formatCurrency(item.amount)}
-                  </span>
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                    {formatDayKey(item.date)}
+                  </time>
 
-      <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--color-border)] pt-4 text-sm">
-        <div>
-          <dt className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-            Charges
-          </dt>
-          <dd className="tabular-nums text-[var(--color-foreground)]">
-            {formatCurrency(charges)}
-          </dd>
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded"
+                    style={{
+                      backgroundColor:
+                        !isIncome && item.category?.color
+                          ? `${item.category.color}1A`
+                          : "var(--color-surface)",
+                      color:
+                        (!isIncome && item.category?.color) ||
+                        "var(--color-foreground-muted)",
+                    }}
+                  >
+                    {isIncome ? (
+                      <TrendingUp size={15} aria-hidden />
+                    ) : (
+                      <CategoryIcon name={item.category?.icon} size={15} />
+                    )}
+                  </span>
+
+                  <p className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--color-foreground)]">
+                    {item.label}
+                  </p>
+
+                  <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-[var(--color-foreground)]">
+                    <span className="sr-only">
+                      {isIncome ? "Income " : "Charge "}
+                    </span>
+                    <span
+                      className={
+                        isIncome ? "text-[var(--color-status-green)]" : undefined
+                      }
+                    >
+                      {isIncome ? "+" : "−"}
+                      {formatCurrency(item.amount)}
+                    </span>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <div>
-          <dt className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-            Income
-          </dt>
-          <dd className="tabular-nums text-[var(--color-foreground)]">
-            {formatCurrency(income)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-            Net
-          </dt>
-          <dd className="font-semibold tabular-nums text-[var(--color-foreground)]">
-            {net < 0 ? "−" : ""}
-            {formatCurrency(Math.abs(net))}
-          </dd>
-        </div>
-      </dl>
+      </details>
     </section>
   );
 }
