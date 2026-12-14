@@ -321,3 +321,88 @@ describe("keeping a stop when a row is logged into a stopped series", () => {
     expect(await monthly(store, STOP)).toBe(0);
   });
 });
+
+// Editing a row so it joins a stopped series (#146). Ways that could go wrong:
+// - a one-off made repeating, dated between the newest row and the end day,
+//   becomes newest with no end date, so the commitment counts again
+// - same through a merchant change that leaves the date alone
+// - same through a category change that leaves the date alone
+// - a row joining after the end day means it kept happening, which resumes
+//   the series by design: must NOT carry
+// - a row joining before the newest row changes nothing: the stop stays
+// - the stopped newest row renamed out of its series must take the stop along
+//   (its earlier rows follow it), not leave the old rows counting
+// - an older row renamed out of a stopped series must leave the stop where it is
+// Failed before the fix (`npx vitest run lib/entities/commitment-end.test.ts`):
+// - carries the stop to a one-off made repeating between the newest row and the end day
+// - carries the stop to a row renamed into the series without a date change
+// - carries the stop to a row moved into the series by category without a date change
+describe("keeping a stop when an edit makes a row join a stopped series", () => {
+  const STOP = "2026-11-27";
+  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
+  const endsOnOrAfterDate = (data: MemoryData) =>
+    data.transactions.every((t) => !t.ends_on || t.ends_on >= t.date);
+  const row = (id: string, date: string, over: Record<string, unknown>) => ({
+    id, user_id: USER, amount: 15, description: null, merchant: "Netflix", category_id: "cat-fun",
+    date, recurrence: "monthly", created_at: `${date}T00:00:00Z`, ...over,
+  });
+
+  async function joinsStopped(over: Record<string, unknown>) {
+    const { store, data } = seed();
+    data.transactions.push(row("x", "2026-11-15", over));
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "x", { ...fields("Netflix"), date: "2026-11-15" });
+    expect(result.ok).toBe(true);
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", null], ["x", STOP]]);
+    expect(endsOnOrAfterDate(data)).toBe(true);
+    expect(await monthly(store, "2026-11-26")).toBe(15);
+    expect(await monthly(store, STOP)).toBe(0);
+  }
+
+  it("carries the stop to a one-off made repeating between the newest row and the end day", () =>
+    joinsStopped({ recurrence: "once" }));
+
+  it("carries the stop to a row renamed into the series without a date change", () =>
+    joinsStopped({ merchant: "Hulu" }));
+
+  it("carries the stop to a row moved into the series by category without a date change", () =>
+    joinsStopped({ category_id: "cat-other" }));
+
+  // Guards: these passed before the fix too.
+  it("lets a row renamed into the series after the end day resume it", async () => {
+    const { store, data } = seed();
+    data.transactions.push(row("x", "2026-12-01", { merchant: "Hulu" }));
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "x", { ...fields("Netflix"), date: "2026-12-01" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP], ["x", null]]);
+    expect(await monthly(store, "2026-12-05")).toBe(15);
+  });
+
+  it("moves nothing when a row renamed into the series is older than the newest row", async () => {
+    const { store, data } = seed();
+    data.transactions.push(row("x", "2026-10-15", { merchant: "Hulu" }));
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "x", { ...fields("Netflix"), date: "2026-10-15" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP], ["x", null]]);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("takes the stop along when the stopped newest row is renamed", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "t3", { ...fields("Netflix Premium") });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP]]);
+    expect(await monthly(store, "2026-11-26")).toBe(15);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("leaves the stop in place when an older row is renamed out of a stopped series", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    await updateTransaction(store, USER, "t2", { ...fields("Hulu"), date: "2026-10-01" });
+    expect(ends(data)).toEqual([["t1", null], ["t2", null], ["t3", STOP]]);
+    // Netflix stays stopped; Hulu (t2) is its own commitment.
+    expect(await monthly(store, STOP)).toBe(15);
+    expect(await monthly(store, "2026-11-26")).toBe(30);
+  });
+});
