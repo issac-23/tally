@@ -73,9 +73,13 @@ function isMissingTable(error: DbError): boolean {
 /**
  * A column isn't there: Postgres says 42703 (a select naming it), PostgREST
  * says PGRST204 when an insert names a column its schema cache doesn't have.
+ * Only pay_on (migration 011) is read or written conditionally, so when the
+ * error carries a message it has to name it; the fallback reads/writes below
+ * (an extra query per list) go away once 011 is applied.
  */
 function isMissingColumn(error: DbError): boolean {
-  return error.code === "42703" || error.code === "PGRST204";
+  if (error.code !== "42703" && error.code !== "PGRST204") return false;
+  return !error.message || error.message.includes("pay_on");
 }
 
 // Supabase's usual `max_rows` is 1000. Pages stop on a short page, so a
