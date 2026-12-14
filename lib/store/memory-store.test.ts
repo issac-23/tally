@@ -139,6 +139,7 @@ describe("transactions", () => {
       category_id: "mine",
     });
     // A one-off has nothing to end.
+    data.transactions[0].ends_on = "2026-12-01";
     await store.transactions.retag(ME, [id], expense({ recurrence: "once" }));
     expect(data.transactions[0].ends_on).toBeNull();
   });
