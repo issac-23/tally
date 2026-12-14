@@ -426,6 +426,7 @@ describe("keeping a stop when an edit makes a row join a stopped series", () => 
 // - drops an end date left on an older row moved alone by category
 // - drops an end date left on an older row re-dated to be the newest
 // - keeps the earlier end when a stopped row is renamed into a series stopped later
+// Guards: the last two tests passed before the fix too.
 describe("keeping a stop when an edit brings an end date into a series", () => {
   const STOP = "2026-11-27";
   const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
