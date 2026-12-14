@@ -35,7 +35,10 @@ import { transactionsToCsv } from "@/lib/utils/csv";
 import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from "@/lib/utils/csv-import";
 import { MAX_AMOUNT_MESSAGE, MAX_TRANSACTIONS } from "@/lib/utils/limits";
 import { createReadOnlyDemoStore } from "@/lib/demo/read-only-store";
-import { importTransactions, previewTransactionImport } from "./transaction-import";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
+import { CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
+import { createTransaction } from "./transaction";
+import { IMPORT_CHUNK_SIZE, importTransactions, previewTransactionImport } from "./transaction-import";
 import { DEMO_READ_ONLY } from "./write";
 
 const mocks = vi.hoisted(() => ({ revalidatePath: vi.fn(), getSignedIn: vi.fn() }));
@@ -187,26 +190,169 @@ describe("export then import", () => {
     const file = transactionsToCsv(original);
     const target = store(TARGET_CATEGORIES);
 
-    let calls = 0;
+    // The ten rows are one insert, so a failed insert saves none of them.
     const flaky: Store = {
       ...target,
       transactions: {
         ...target.transactions,
-        add: (userId, fields) =>
-          ++calls === 4
-            ? Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } })
-            : target.transactions.add(userId, fields),
+        addMany: () => Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } }),
       },
     };
 
     const partial = await importTransactions(flaky, USER, file);
-    expect(partial).toMatchObject({ ok: false, added: 3, stoppedAt: 5 });
-    expect(partial.error).toMatch(/^Added 3 of 10, then stopped at line 5: .+ Importing the same file again is safe/);
-    expect(await all(target)).toHaveLength(3);
+    expect(partial).toMatchObject({ ok: false, added: 0, stoppedAt: 2, error: GENERIC_ERROR });
+    expect(await all(target)).toHaveLength(0);
 
     const rerun = await importTransactions(target, USER, file);
-    expect(rerun).toMatchObject({ ok: true, added: 7, duplicates: 3 });
+    expect(rerun).toMatchObject({ ok: true, added: 10, duplicates: 0 });
     expect(shape(await all(target))).toEqual(shape(original));
+  });
+});
+
+/** The store, with every call to it counted by name, and faults on demand. */
+function counted(inner: Store, fault: { addMany?: (call: number) => boolean } = {}) {
+  const calls: Record<string, number> = {};
+  const wrapped = Object.fromEntries(
+    Object.entries(inner).map(([group, methods]) => [
+      group,
+      Object.fromEntries(
+        Object.entries(methods as Record<string, (...args: unknown[]) => unknown>).map(([name, run]) => [
+          name,
+          (...args: unknown[]) => {
+            const key = `${group}.${name}`;
+            calls[key] = (calls[key] ?? 0) + 1;
+            if (key === "transactions.addMany" && fault.addMany?.(calls[key])) {
+              return Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } });
+            }
+            return run(...args);
+          },
+        ])
+      ),
+    ])
+  ) as unknown as Store;
+  const total = () => Object.values(calls).reduce((sum, n) => sum + n, 0);
+  return { store: wrapped, calls, total };
+}
+
+/**
+ * A full file goes in a chunk at a time (issue #150). Ways it can fail:
+ *  - each row is still its own round trip (or several), so a full file times out;
+ *  - a chunk fails and the count of what was saved is wrong, or a re-run
+ *    adds a chunk twice or skips one;
+ *  - a category the user can't use slips through because it is checked once
+ *    per file instead of per row;
+ *  - a row logged into a stopped series no longer takes the stop, or goes in
+ *    out of file order with the batched rows around it.
+ */
+describe("a large import", () => {
+  const big = () =>
+    csv(...Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => `2024-03-01,${(i + 1).toFixed(2)},Food,,row ${i},once`));
+
+  it("takes a handful of round trips for a full file", async () => {
+    expect(MAX_IMPORT_ROWS / IMPORT_CHUNK_SIZE).toBe(4);
+    const target = store(TARGET_CATEGORIES);
+    const { store: spied, calls, total } = counted(target);
+
+    const result = await importTransactions(spied, USER, big());
+    expect(result).toEqual({ ok: true, added: MAX_IMPORT_ROWS, duplicates: 0, rejected: [] });
+    expect(calls["transactions.addMany"]).toBe(4);
+    expect(calls["transactions.add"]).toBeUndefined();
+    expect(total()).toBeLessThanOrEqual(20);
+    expect(await all(target)).toHaveLength(MAX_IMPORT_ROWS);
+  });
+
+  it("stops at a failed chunk with what was saved, and re-runs add only the rest", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const file = big();
+    const { store: flaky } = counted(target, { addMany: (call) => call === 3 });
+
+    const partial = await importTransactions(flaky, USER, file);
+    // The third chunk starts at the 1001st row: line 1002, after the header.
+    expect(partial).toMatchObject({ ok: false, added: 1000, stoppedAt: 1002 });
+    expect(partial.error).toBe(
+      `Added 1000 of 2000, then stopped at line 1002: ${GENERIC_ERROR} ` +
+        "Importing the same file again is safe: the rows already added are skipped as duplicates."
+    );
+    expect(await all(target)).toHaveLength(1000);
+
+    const rerun = await importTransactions(target, USER, file);
+    expect(rerun).toMatchObject({ ok: true, added: 1000, duplicates: 1000 });
+    const third = await importTransactions(target, USER, file);
+    expect(third).toMatchObject({ ok: true, added: 0, duplicates: 2000 });
+    expect(await all(target)).toHaveLength(MAX_IMPORT_ROWS);
+  });
+
+  it("adds nothing when a category in the file can't be used", async () => {
+    const target = store(TARGET_CATEGORIES);
+    // Listed when the file is read, turned down when the write checks it, as
+    // when the category goes between the two.
+    const raced: Store = {
+      ...target,
+      categories: {
+        ...target.categories,
+        find: async (id) => (id === "home" ? { ok: true, value: null } : target.categories.find(id)),
+      },
+    };
+    const file = csv(
+      "2024-03-01,1.00,Food,,a,once",
+      "2024-03-01,2.00,Housing,,b,once",
+      "2024-03-01,3.00,Housing,,c,once"
+    );
+
+    expect(await importTransactions(raced, USER, file)).toEqual({
+      ok: false,
+      added: 0,
+      duplicates: 0,
+      rejected: [],
+      stoppedAt: 3,
+      error: CATEGORY_UNAVAILABLE_MESSAGE,
+    });
+    expect(await all(target)).toHaveLength(0);
+  });
+
+  it("carries a stop onto a row logged into a stopped series, in file order", async () => {
+    const stoppedRent = () => [
+      { ...row({ date: "2024-03-01", amount: 1800, category_id: "home", merchant: "Landlord", recurrence: "monthly" }), ends_on: "2024-06-01" },
+    ];
+    const lines = [
+      "2024-05-01,1.00,Food,,before,once",
+      "2024-05-01,1900.00,Housing,Landlord,rent,monthly",
+      "2024-05-01,2.00,Food,,after,once",
+    ];
+
+    const target = store(TARGET_CATEGORIES, stoppedRent());
+    const { store: spied, calls } = counted(target);
+    expect(await importTransactions(spied, USER, csv(...lines))).toEqual({
+      ok: true,
+      added: 3,
+      duplicates: 0,
+      rejected: [],
+    });
+    // The rows either side of it are batched; the series row goes in alone.
+    expect(calls["transactions.addMany"]).toBe(2);
+    expect(calls["transactions.add"]).toBe(1);
+
+    // The same rows through createTransaction one by one, as the import used to.
+    const expected = store(TARGET_CATEGORIES, stoppedRent());
+    for (const input of [
+      { date: "2024-05-01", amount: 1, category_id: "food", merchant: null, description: "before", recurrence: "once" },
+      { date: "2024-05-01", amount: 1900, category_id: "home", merchant: "Landlord", description: "rent", recurrence: "monthly" },
+      { date: "2024-05-01", amount: 2, category_id: "food", merchant: null, description: "after", recurrence: "once" },
+    ] as const) {
+      expect((await createTransaction(expected, USER, input)).ok).toBe(true);
+    }
+
+    const withStop = (rows: TransactionRecord[]) =>
+      rows.map((t) => ({ description: t.description, amount: t.amount, ends_on: t.ends_on }));
+    const got = withStop(await all(target));
+    expect(got).toEqual(withStop(await all(expected)));
+    // Newest first: file order held, and the stop moved onto the new rent row.
+    expect(got).toEqual([
+      { description: "after", amount: 2, ends_on: null },
+      { description: "rent", amount: 1900, ends_on: "2024-06-01" },
+      { description: "before", amount: 1, ends_on: null },
+      { description: null, amount: 1800, ends_on: null },
+    ]);
   });
 });
 

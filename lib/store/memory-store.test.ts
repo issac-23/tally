@@ -147,6 +147,55 @@ describe("transactions", () => {
     });
   });
 
+  // addMany is one insert statement. Ways it can go wrong: a bad row in the
+  // middle leaves the rows before it saved; the cap is checked once for the
+  // batch instead of per row, letting a batch run past it; a fault or another
+  // user's id saves anything.
+  describe("addMany", () => {
+    it("adds every row in order", async () => {
+      const { store } = setup();
+      expect(
+        await store.transactions.addMany(ME, [expense({ merchant: "a" }), expense({ merchant: "b" })])
+      ).toEqual({ ok: true, value: undefined });
+      const all = await store.transactions.listAll();
+      expect(all.ok && all.value.map((t) => t.merchant)).toEqual(["b", "a"]);
+    });
+
+    it("saves none of the rows when one is turned down", async () => {
+      const { store, data } = setup();
+      const ok = expense();
+      for (const [bad, kind] of [
+        [expense({ category_id: "theirs" }), "category-unavailable"],
+        [expense({ amount: 0 }), "failed"],
+      ] as const) {
+        const result = await store.transactions.addMany(ME, [ok, bad, ok]);
+        expect(!result.ok && result.error.kind).toBe(kind);
+      }
+      expect(data.transactions).toHaveLength(0);
+    });
+
+    it("counts each row against the cap", async () => {
+      const { store, data } = setup();
+      const template = { ...expense(), id: "", user_id: ME, category_id: null, created_at: "2026-01-01" };
+      for (let i = 0; i < MAX_TRANSACTIONS - 1; i++) data.transactions.push({ ...template, id: `t${i}` });
+      expect(await store.transactions.addMany(ME, [expense(), expense()])).toEqual({
+        ok: false,
+        error: { kind: "row-limit" },
+      });
+      expect(data.transactions).toHaveLength(MAX_TRANSACTIONS - 1);
+      expect((await store.transactions.addMany(ME, [expense()])).ok).toBe(true);
+    });
+
+    it("saves nothing on a fault or for another user", async () => {
+      const broken = setup({ failWrites: true });
+      expect((await broken.store.transactions.addMany(ME, [expense()])).ok).toBe(false);
+      expect(broken.data.transactions).toHaveLength(0);
+      const { store, data } = setup();
+      expect((await store.transactions.addMany(OTHER, [expense()])).ok).toBe(false);
+      expect(data.transactions).toHaveLength(0);
+    });
+  });
+
   it("reports an update to a missing row as not found, and a delete of one as fine", async () => {
     const { store } = setup();
     expect(await store.transactions.update(ME, "nope", expense())).toEqual({ ok: true, value: false });
