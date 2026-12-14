@@ -1,62 +1,36 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { RunwayInfo, RunwayStatus } from "@/types";
 import { formatCurrency } from "@/lib/utils/format";
+import { describeMonths } from "@/lib/utils/calendar";
 import { RUNWAY_THRESHOLDS } from "@/lib/utils/runway";
-
-interface RunwayCardProps {
-  runway: RunwayInfo;
-  /**
-   * False when the user has logged no spending in the runway window. Without
-   * a burn rate the math technically returns "infinite runway", but stating
-   * that as a healthy result is a claim we haven't earned — so we show an
-   * explicit needs-data state instead.
-   */
-  hasSpendingData?: boolean;
-}
 
 /**
  * The runway status is the one thing this product exists to tell you, so the
- * four states have to be distinguishable at a glance — not by a 3px rule and
- * a line of small caps. Healthy stays calm on the raised surface; the three
- * worsening states progressively take over the card with their own tint.
+ * four states carry their health colour on the label and, once it gets
+ * tight, on the figure itself.
  */
 const statusStyles: Record<
   RunwayStatus,
-  { fg: string; tint: string; label: string; alarm: boolean }
+  { fg: string; label: string; alarm: boolean }
 > = {
-  green: {
-    fg: "var(--color-status-green)",
-    tint: "var(--color-surface-raised)",
-    label: "Healthy",
-    alarm: false,
-  },
-  yellow: {
-    fg: "var(--color-status-yellow)",
-    tint: "var(--color-status-yellow-bg)",
-    label: "Watch closely",
-    alarm: false,
-  },
-  orange: {
-    fg: "var(--color-status-orange)",
-    tint: "var(--color-status-orange-bg)",
-    label: "Getting tight",
-    alarm: true,
-  },
-  red: {
-    fg: "var(--color-status-red)",
-    tint: "var(--color-status-red-bg)",
-    label: "Critical",
-    alarm: true,
-  },
+  green: { fg: "var(--color-status-green)", label: "Healthy", alarm: false },
+  yellow: { fg: "var(--color-status-yellow)", label: "Watch closely", alarm: false },
+  orange: { fg: "var(--color-status-orange)", label: "Getting tight", alarm: true },
+  red: { fg: "var(--color-status-red)", label: "Critical", alarm: true },
 };
 
 /** One plain sentence naming what the status actually means for the user. */
-function statusMessage(runway: RunwayInfo): string {
+export function statusMessage(runway: RunwayInfo): string {
   const over = runway.monthly_avg_spend - runway.monthly_budget_limit;
 
   switch (runway.status) {
     case "green":
-      return "You're spending less than you bring in.";
+      // Green also covers a long but finite runway, where spending is above
+      // income and savings make up the difference.
+      return isFinite(runway.months_remaining)
+        ? "Spending is above income, and savings cover the gap for now."
+        : "You're spending less than you bring in.";
     case "yellow":
       return over > 0
         ? `You're ${formatCurrency(over)}/mo above a sustainable pace.`
@@ -70,153 +44,115 @@ function statusMessage(runway: RunwayInfo): string {
   }
 }
 
-export function RunwayCard({
+const figureSize = "text-[clamp(72px,22vw,148px)]";
+
+/**
+ * The answer the dashboard exists for, set as the largest thing on the page:
+ * "8.4 months", or "Indefinite" when income covers spending.
+ */
+export function RunwayFigure({
   runway,
-  hasSpendingData = true,
-}: RunwayCardProps) {
-  if (!hasSpendingData) {
-    return <RunwayNeedsData runway={runway} />;
-  }
-
+  hypothetical = false,
+  children,
+}: {
+  runway: RunwayInfo;
+  /** True while the pen is trying a spend that isn't the real one. */
+  hypothetical?: boolean;
+  /** The sentence under the figure. */
+  children: ReactNode;
+}) {
   const styles = statusStyles[runway.status];
-
-  // Bar fill: 0 months -> 0%, 12+ months -> 100%, linear in between.
-  const barFillPercent = isFinite(runway.months_remaining)
-    ? Math.min(100, Math.max(2, (runway.months_remaining / 12) * 100))
-    : 100;
+  const finite = isFinite(runway.months_remaining);
+  // "8.4 months" -> "8.4" set large with "months" beside it.
+  const [amount, unit] = finite
+    ? describeMonths(runway.months_remaining, 0).split(" ")
+    : ["Indefinite", ""];
 
   return (
-    <section className="overflow-hidden rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)]">
-      {/* Status band. Carries the tint so a critical runway can't be mistaken
-          for a healthy one at a glance. */}
-      <div className="p-6" style={{ backgroundColor: styles.tint }}>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-            Runway
-          </p>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="label-mono">
+          {hypothetical ? "Runway, if you spent this" : "Runway"}
+        </h1>
+        <span
+          className="label-mono inline-flex items-center gap-1.5"
+          style={{ color: styles.fg }}
+        >
           <span
-            className={`rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-widest ${
-              styles.alarm ? "text-white" : ""
-            }`}
-            style={
-              styles.alarm
-                ? { backgroundColor: styles.fg }
-                : { color: styles.fg, backgroundColor: "transparent" }
-            }
-          >
-            {styles.label}
-          </span>
-        </div>
-
-        <p
-          className="text-3xl font-bold tabular-nums"
-          style={{ color: styles.alarm ? styles.fg : "var(--color-foreground)" }}
-        >
-          {runway.label}
-        </p>
-        <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-foreground-muted)]">
-          {statusMessage(runway)}
-        </p>
-
-        {/* Flat progress track + fill (no inner radius for the editorial look). */}
-        <div
-          className="mt-5 h-1.5 overflow-hidden bg-[var(--color-surface)]"
-          aria-hidden
-        >
-          <div
-            className="h-full transition-all"
-            style={{
-              width: `${barFillPercent}%`,
-              backgroundColor: styles.fg,
-            }}
+            aria-hidden
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: styles.fg }}
           />
-        </div>
-        <p className="mt-3 text-xs leading-relaxed text-[var(--color-foreground-muted)]">
-          Healthy {RUNWAY_THRESHOLDS.GREEN_MIN}+ months · Watch{" "}
-          {RUNWAY_THRESHOLDS.YELLOW_MIN}–{RUNWAY_THRESHOLDS.GREEN_MIN} · Tight{" "}
-          {RUNWAY_THRESHOLDS.ORANGE_MIN}–{RUNWAY_THRESHOLDS.YELLOW_MIN} ·
-          Critical under {RUNWAY_THRESHOLDS.ORANGE_MIN}
-        </p>
+          {styles.label}
+        </span>
       </div>
 
-      {/* Recommended budget + current spend, two-column footer */}
-      <div className="grid grid-cols-2 gap-4 border-t border-[var(--color-border)] p-6">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-[var(--color-foreground-muted)] font-medium">
-            Recommended budget
-          </p>
-          <p className="font-display text-h1 text-[var(--color-foreground)] mt-1">
-            {formatCurrency(runway.monthly_budget_limit)}
-            <span className="text-sm text-[var(--color-foreground-muted)] font-sans ml-1">/mo</span>
-          </p>
-          <p className="mt-1 text-xs leading-snug text-[var(--color-foreground-muted)]">
-            Your monthly income plus a twelfth of your savings, so savings last
-            a year at this pace.
-          </p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-widest text-[var(--color-foreground-muted)] font-medium">
-            Currently spending
-          </p>
-          <p
-            className="font-display text-h1 mt-1"
-            style={{
-              color: styles.alarm
-                ? styles.fg
-                : "var(--color-foreground)",
-            }}
-          >
-            {formatCurrency(runway.monthly_avg_spend)}
-            <span className="text-sm text-[var(--color-foreground-muted)] font-sans ml-1">/mo</span>
-          </p>
-        </div>
+      <p
+        className="font-display mt-1 font-extrabold leading-[0.85] tracking-[-0.01em]"
+        style={{ color: styles.alarm ? styles.fg : "var(--color-foreground)" }}
+      >
+        <span key={amount} className={`t-fade-in ${figureSize}`}>
+          {finite && "~"}
+          {amount}
+        </span>
+        {unit && (
+          <span className="ml-2 text-[clamp(28px,8vw,52px)] font-semibold">
+            {unit}
+          </span>
+        )}
+      </p>
+
+      <div className="mt-3 max-w-xl text-base leading-relaxed text-[var(--color-foreground-muted)]">
+        {children}
       </div>
-    </section>
+      <div className="mt-3">
+        <ThresholdScale />
+      </div>
+    </div>
+  );
+}
+
+/** Healthy 6+ months · Watch 3–6 · ... — the scale the colour is read on. */
+export function ThresholdScale() {
+  return (
+    <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--color-foreground-muted)]">
+      Healthy {RUNWAY_THRESHOLDS.GREEN_MIN}+ mo · Watch{" "}
+      {RUNWAY_THRESHOLDS.YELLOW_MIN}–{RUNWAY_THRESHOLDS.GREEN_MIN} · Tight{" "}
+      {RUNWAY_THRESHOLDS.ORANGE_MIN}–{RUNWAY_THRESHOLDS.YELLOW_MIN} · Critical
+      under&nbsp;{RUNWAY_THRESHOLDS.ORANGE_MIN}
+    </p>
   );
 }
 
 /**
- * Shown until there's spending to measure. States the one thing we do know
- * (the sustainable budget, which only needs savings + salary) and asks for
- * the input that unlocks the rest.
+ * Shown until there's spending to measure. Without a burn rate the maths
+ * returns "infinite runway", but stating that as a healthy result is a claim
+ * we haven't earned, so this asks for the input that gives a real answer.
  */
-function RunwayNeedsData({ runway }: { runway: RunwayInfo }) {
+export function RunwayNeedsData({ runway }: { runway: RunwayInfo }) {
   return (
-    <section className="rounded border border-[var(--color-border)] border-l-[3px] border-l-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-6">
-      <div className="mb-3 flex items-baseline justify-between">
-        <p className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-          Runway
-        </p>
-        <span className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-          Needs data
-        </span>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3">
+        <h1 className="label-mono">Runway</h1>
+        <span className="label-mono">Needs data</span>
       </div>
-
-      <p className="mb-2 text-3xl font-bold text-[var(--color-foreground)]">
+      <p className={`font-display mt-1 font-extrabold leading-[0.85] ${figureSize}`}>
         Not yet
       </p>
-      <p className="mb-5 text-sm leading-relaxed text-[var(--color-foreground-muted)]">
+      <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--color-foreground-muted)]">
         Log a few expenses and Tally will work out how long your savings last
-        at that rate.
+        at that rate. Your sustainable budget is{" "}
+        <span className="font-display text-lg text-[var(--color-foreground)]">
+          {formatCurrency(runway.monthly_budget_limit)}/mo
+        </span>
+        .
       </p>
-
-      <div className="border-t border-[var(--color-border)] pt-4">
-        <p className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-          Sustainable budget
-        </p>
-        <p className="font-display text-h1 mt-1 text-[var(--color-foreground)]">
-          {formatCurrency(runway.monthly_budget_limit)}
-          <span className="ml-1 font-sans text-sm text-[var(--color-foreground-muted)]">
-            /mo
-          </span>
-        </p>
-        <Link
-          href="/transactions/new"
-          className="btn-primary mt-4 px-3 py-2 text-sm"
-        >
-          Log your first expense
-        </Link>
-      </div>
-    </section>
+      <Link
+        href="/transactions/new"
+        className="btn-primary touch-target mt-4 px-4 py-2.5 text-sm"
+      >
+        Log your first expense
+      </Link>
+    </div>
   );
 }

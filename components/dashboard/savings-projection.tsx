@@ -17,7 +17,7 @@ interface SavingsProjectionSectionProps {
  * Server wrapper. Its only job is to pick the window and build its labels off
  * the server's clock so first paint is stable, then hand the numbers to the
  * client explorer — which owns the card, because everything in it (the
- * caption included) has to move with the slider.
+ * caption included) has to move with the pen.
  *
  * The scale is chosen once, from the real projection, and then held while the
  * slider moves. Re-picking it per drag would rescale the x-axis underneath
@@ -45,12 +45,12 @@ export function SavingsProjectionSection({
 }
 
 /**
- * "Now, May, Jun, Jul..." for a monthly window, "Now, Oct 3, Oct 6..." for the
+ * "Today, May, Jun, Jul..." for a monthly window, "Today, Oct 3, Oct 6..." for the
  * finer ones. Server-rendered so the labels are stable on first paint.
  */
 function buildLabels(scale: ProjectionScale): string[] {
   const now = new Date();
-  const labels = ["Now"];
+  const labels = ["Today"];
 
   for (let i = 1; i <= scale.periods; i++) {
     if (scale.unit === "month") {
