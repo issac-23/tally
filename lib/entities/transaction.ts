@@ -197,16 +197,19 @@ async function keepStopOnRedate(
   after: TransactionFields
 ) {
   const unchanged = stored(undefined);
-  if (before.recurrence === "once" || after.recurrence === "once") return unchanged;
-  if (before.date === after.date) return unchanged;
+  if (after.recurrence === "once") return unchanged;
+  // A one-off made repeating, or a merchant or category change, joins this
+  // series rather than moving within it.
+  const stayed = seriesKey(before) === seriesKey(after);
+  if (stayed && before.date === after.date) return unchanged;
 
   const recurring = await store.transactions.listRecurring();
   if (!recurring.ok) return recurring;
   const members = recurring.value.filter((t) => seriesKey(t) === seriesKey(after));
   const now = recurringSeries(members)[0];
-  // Which row stood for the series before the date moved, in the new key.
+  // Which row stood for the series before the edit, in the new key.
   const was = recurringSeries(
-    members.map((t) => (t.id === before.id ? { ...t, date: before.date } : t))
+    members.flatMap((t) => (t.id !== before.id ? [t] : stayed ? [{ ...t, date: before.date }] : []))
   )[0];
   if (!now || !was?.ends_on || was.id === now.id) return unchanged;
 
