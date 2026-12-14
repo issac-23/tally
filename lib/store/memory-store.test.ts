@@ -124,6 +124,26 @@ describe("transactions", () => {
     });
   });
 
+  it("retag changes only category, merchant and recurrence, not date or amount", async () => {
+    const { store, data } = setup();
+    await store.transactions.add(ME, expense({ amount: 10, date: "2026-03-01", recurrence: "monthly", merchant: "Old" }));
+    const id = data.transactions[0].id;
+    // The full edit fields, as the entity layer passes them.
+    const fields = expense({ amount: 99, date: "2026-05-01", recurrence: "weekly", merchant: "New", category_id: "mine" });
+    expect((await store.transactions.retag(ME, [id], fields)).ok).toBe(true);
+    expect(data.transactions[0]).toMatchObject({
+      amount: 10,
+      date: "2026-03-01",
+      merchant: "New",
+      recurrence: "weekly",
+      category_id: "mine",
+    });
+    // A one-off has nothing to end.
+    data.transactions[0].ends_on = "2026-12-01";
+    await store.transactions.retag(ME, [id], expense({ recurrence: "once" }));
+    expect(data.transactions[0].ends_on).toBeNull();
+  });
+
   it("enforces the CHECK constraints as a failure, not a user message", async () => {
     const { store } = setup();
     for (const bad of [
