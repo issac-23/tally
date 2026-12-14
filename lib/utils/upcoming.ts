@@ -108,9 +108,9 @@ export function upcomingRecurring(
   }
 
   for (const source of sources) {
-    // shortcut: pay day guessed from the day it was added; add a pay-day field if wrong.
+    // Its pay day, else the day it starts, else the day it was added.
     const anchor =
-      source.starts_on || (source.created_at ? dayKey(new Date(source.created_at), timeZone) : null);
+      source.pay_on || source.starts_on || (source.created_at ? dayKey(new Date(source.created_at), timeZone) : null);
     if (!anchor) continue;
     // Income's ends_on is the last pay day, so it counts.
     const dates = occurrences(anchor, source.recurrence, 0, today, to, (date) => !source.ends_on || date <= source.ends_on);

@@ -100,7 +100,7 @@ function income(
   name: string,
   amount: number,
   recurrence: string,
-  fields: { starts_on?: string; ends_on?: string; created_at?: string } = {}
+  fields: { starts_on?: string; ends_on?: string; pay_on?: string; created_at?: string } = {}
 ): IncomeSourceRow {
   seq++;
   return {
@@ -111,6 +111,7 @@ function income(
     recurrence,
     starts_on: fields.starts_on ?? null,
     ends_on: fields.ends_on ?? null,
+    pay_on: fields.pay_on ?? null,
     created_at: fields.created_at ?? `2024-01-01T00:00:${String(seq % 60).padStart(2, "0")}.000Z`,
   };
 }
@@ -437,6 +438,111 @@ describe("the next 30 days, through loadFinancialPicture", () => {
   it.each(cases)("$name", async (c) => {
     const u = await upcoming(c.transactions(), c.incomeSources?.() ?? [], new Date(c.now), c.zone);
     expect([u.from, u.to]).toEqual(c.window);
+    expect(lines(u)).toEqual(c.expected);
+  });
+});
+
+/**
+ * A source's pay day (pay_on, migration 011): any date it pays out, past or
+ * future. It anchors every cadence, ahead of starts_on and the day it was added.
+ *
+ * Ways it can fail, written down before the code:
+ *  - pay_on is set and starts_on empty, but the dates still follow created_at
+ *    (weekly, biweekly, monthly across a month boundary and the 31st clamping
+ *    to Feb 28, yearly);
+ *  - starts_on or created_at wins over pay_on;
+ *  - a pay_on years back is stepped wrong, or only its first steps are listed;
+ *  - a pay_on in the future lists dates before it;
+ *  - pay days after ends_on are listed, or the one on ends_on itself is dropped.
+ * Each pay_on below is out of phase with its created_at and starts_on, so the
+ * old anchor gives different dates.
+ */
+describe("pay day (pay_on), through loadFinancialPicture", () => {
+  // A Tuesday, Nov 3 2026 in New York.
+  const ADDED = "2026-11-03T17:00:00.000Z";
+  const paid = (
+    name: string,
+    amount: number,
+    recurrence: string,
+    fields: { pay_on: string; starts_on?: string; ends_on?: string }
+  ) => income(name, amount, recurrence, { created_at: ADDED, ...fields });
+
+  const cases: { name: string; incomeSources: () => IncomeSourceRow[]; expected: string[] }[] = [
+    {
+      name: "weekly, biweekly, monthly and yearly follow pay_on, not the day the source was added",
+      incomeSources: () => [
+        // Fridays.
+        paid("Wages", 500, "weekly", { pay_on: "2027-01-08" }),
+        paid("Fortnightly", 1000, "biweekly", { pay_on: "2027-01-15" }),
+        // The 31st: Jan 31, then Feb 28.
+        paid("Rent in", 900, "monthly", { pay_on: "2026-10-31" }),
+        paid("Bonus", 3000, "yearly", { pay_on: "2025-02-14" }),
+      ],
+      expected: [
+        "2027-01-31 income Rent in 900",
+        "2027-02-05 income Wages 500",
+        "2027-02-12 income Fortnightly 1000",
+        "2027-02-12 income Wages 500",
+        "2027-02-14 income Bonus 3000",
+        "2027-02-19 income Wages 500",
+        "2027-02-26 income Fortnightly 1000",
+        "2027-02-26 income Wages 500",
+        "2027-02-28 income Rent in 900",
+      ],
+    },
+    {
+      name: "pay_on beats starts_on and created_at",
+      // starts_on alone would say Feb 10, created_at alone Feb 3.
+      incomeSources: () => [paid("Retainer", 1200, "monthly", { pay_on: "2026-07-25", starts_on: "2026-06-10" })],
+      expected: ["2027-02-25 income Retainer 1200"],
+    },
+    {
+      name: "a pay_on years back still lands on the right dates",
+      incomeSources: () => [
+        paid("Pension", 700, "monthly", { pay_on: "2010-03-17" }),
+        // A Friday.
+        paid("Allowance", 50, "weekly", { pay_on: "2015-01-02" }),
+      ],
+      expected: [
+        "2027-02-05 income Allowance 50",
+        "2027-02-12 income Allowance 50",
+        "2027-02-17 income Pension 700",
+        "2027-02-19 income Allowance 50",
+        "2027-02-26 income Allowance 50",
+      ],
+    },
+    {
+      name: "a pay_on in the future lists from it and nothing before",
+      incomeSources: () => [
+        paid("New contract", 2000, "monthly", { pay_on: "2027-02-09" }),
+        paid("Tutoring", 80, "biweekly", { pay_on: "2027-02-03" }),
+      ],
+      expected: [
+        "2027-02-03 income Tutoring 80",
+        "2027-02-09 income New contract 2000",
+        "2027-02-17 income Tutoring 80",
+      ],
+    },
+    {
+      name: "nothing after ends_on, and a pay day on ends_on itself is paid",
+      incomeSources: () => [
+        paid("Temp job", 600, "weekly", { pay_on: "2027-01-08", ends_on: "2027-02-15" }),
+        paid("Last contract", 400, "weekly", { pay_on: "2027-01-08", ends_on: "2027-02-19" }),
+      ],
+      expected: [
+        "2027-02-05 income Last contract 400",
+        "2027-02-05 income Temp job 600",
+        "2027-02-12 income Last contract 400",
+        "2027-02-12 income Temp job 600",
+        "2027-02-19 income Last contract 400",
+      ],
+    },
+  ];
+
+  it.each(cases)("$name", async (c) => {
+    // Jan 30 in New York, as in the main scenario.
+    const u = await upcoming([], c.incomeSources(), MAIN_NOW, NY);
+    expect([u.from, u.to]).toEqual(["2027-01-30", "2027-02-28"]);
     expect(lines(u)).toEqual(c.expected);
   });
 });
