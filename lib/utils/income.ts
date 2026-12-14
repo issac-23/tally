@@ -40,6 +40,8 @@ export interface IncomeSource {
   starts_on?: string | null;
   /** Null means no end in sight. */
   ends_on?: string | null;
+  /** Any day it pays out, past or future; the upcoming list steps from it. */
+  pay_on?: string | null;
 }
 
 /**
@@ -113,6 +115,7 @@ export interface IncomeInput {
   recurrence: string;
   starts_on?: string | null;
   ends_on?: string | null;
+  pay_on?: string | null;
 }
 
 export interface IncomeFields {
@@ -121,6 +124,7 @@ export interface IncomeFields {
   recurrence: string;
   starts_on: string | null;
   ends_on: string | null;
+  pay_on: string | null;
 }
 
 export type IncomeValidation =
@@ -157,6 +161,15 @@ export function validateIncomeInput(input: IncomeInput): IncomeValidation {
   if (startsOn.value && endsOn.value && endsOn.value < startsOn.value) {
     return { ok: false, error: "It can't end before it starts." };
   }
+  const payOn = optionalIsoDate(input.pay_on, "That pay day isn't a real date.");
+  if (!payOn.ok) return payOn;
+  // Either would never be paid (income_sources_pay_on_in_range, migration 011).
+  if (payOn.value && endsOn.value && payOn.value > endsOn.value) {
+    return { ok: false, error: "The pay day can't be after it ends." };
+  }
+  if (payOn.value && startsOn.value && payOn.value < startsOn.value) {
+    return { ok: false, error: "The pay day can't be before it starts." };
+  }
 
   return {
     ok: true,
@@ -166,6 +179,7 @@ export function validateIncomeInput(input: IncomeInput): IncomeValidation {
       recurrence: recurrence.value,
       starts_on: startsOn.value,
       ends_on: endsOn.value,
+      pay_on: payOn.value,
     },
   };
 }

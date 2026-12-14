@@ -4,8 +4,12 @@ import { MAX_INCOME_SOURCES, rowLimitMessage } from "@/lib/utils/limits";
 import { validateIncomeInput, type IncomeInput } from "@/lib/utils/income";
 import { fail, failStore, ok, PAGES, type Store, type WriteResult } from "./write";
 
+/** Migration 011 (pay_on) isn't applied yet; a source without a pay day still saves. */
+export const PAY_DAY_NOT_READY = "Pay days can't be saved yet. Leave the pay day empty and try again.";
+
 const MESSAGES = {
   rowLimit: rowLimitMessage(MAX_INCOME_SOURCES, "income sources"),
+  notMigrated: PAY_DAY_NOT_READY,
 };
 
 // Income feeds the dashboard's runway and projection, and is listed in

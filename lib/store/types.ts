@@ -78,6 +78,8 @@ export type StoreError =
   | { kind: "category-unavailable" }
   /** The store is the public demo's, and nothing written to it is kept. */
   | { kind: "read-only" }
+  /** The write needs a column whose migration hasn't been applied yet. */
+  | { kind: "not-migrated" }
   /** Anything else: a dropped connection, RLS, a CHECK constraint. Not for users. */
   | { kind: "failed"; cause: unknown };
 

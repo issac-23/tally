@@ -58,6 +58,8 @@ export interface WriteMessages {
   duplicate?: string;
   /** The per-user row cap was hit. */
   rowLimit?: string;
+  /** The database is behind the app (a migration not applied yet). */
+  notMigrated?: string;
 }
 
 /**
@@ -72,6 +74,7 @@ export function failStore(
 ): WriteResult {
   if (error.kind === "duplicate" && messages.duplicate) return fail(messages.duplicate);
   if (error.kind === "row-limit" && messages.rowLimit) return fail(messages.rowLimit);
+  if (error.kind === "not-migrated" && messages.notMigrated) return fail(messages.notMigrated);
   if (error.kind === "category-unavailable") return fail(CATEGORY_UNAVAILABLE_MESSAGE);
   if (error.kind === "read-only") return fail(DEMO_READ_ONLY);
   return { ok: false, ...logAndFail(action, error.kind === "failed" ? error.cause : error) };
