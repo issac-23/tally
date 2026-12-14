@@ -254,14 +254,17 @@ function AddForm({ onDone }: { onDone: () => void }) {
           type="date"
           value={payOn}
           onChange={(e) => setPayOn(e.target.value)}
+          aria-describedby="pay-on-hint"
           className={FIELD_CLASS}
         />
+        <span
+          id="pay-on-hint"
+          className="block text-xs font-normal text-[var(--color-foreground-muted)]"
+        >
+          A day it pays, such as your next pay date. Sets the day of the month
+          or week for the Upcoming list.
+        </span>
       </label>
-
-      <p className="text-xs text-[var(--color-foreground-muted)]">
-        A day it pays, e.g. your next pay date. Sets which days show in
-        Upcoming.
-      </p>
 
       <p className="text-xs text-[var(--color-foreground-muted)]">
         {endsOn
