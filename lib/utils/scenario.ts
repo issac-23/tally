@@ -83,3 +83,17 @@ export function runwayDelta(
 export function formatMonthSpan(months: number): string {
   return describeMonths(months, 1);
 }
+
+/**
+ * A spending level that leaves roughly two months of savings: the "tight"
+ * preset on the what-if slider, so the depletion marker and the orange/red
+ * colours can be seen without hunting along the track. Never below 25% over
+ * the real pace, so the preset is always a step up from where you stand.
+ */
+export function tightSpend(
+  savings: number,
+  monthlySalary: number,
+  monthlyAvgSpend: number
+): number {
+  return Math.max(monthlySalary + savings / 2, monthlyAvgSpend * 1.25);
+}

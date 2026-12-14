@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, TrendingDown } from "lucide-react";
 import { RunwayProjection } from "@/components/charts/runway-projection";
 import { formatCurrency } from "@/lib/utils/format";
 import { calculateRunway } from "@/lib/utils/runway";
@@ -15,6 +15,7 @@ import {
   runwayDelta,
   sliderCeiling,
   sliderStep,
+  tightSpend,
 } from "@/lib/utils/scenario";
 
 interface ProjectionExplorerProps {
@@ -88,6 +89,10 @@ export function ProjectionExplorer({
     runway.months_remaining
   );
   const spendDiff = spend - monthlyAvgSpend;
+  const tight = Math.min(
+    ceiling,
+    Math.round(tightSpend(savings, monthlyIncome, monthlyAvgSpend) / step) * step
+  );
 
   return (
     <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 sm:p-6">
@@ -143,16 +148,29 @@ export function ProjectionExplorer({
           >
             What if I spent
           </label>
-          {isExploring && (
-            <button
-              type="button"
-              onClick={() => setSpend(monthlyAvgSpend)}
-              className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
-            >
-              <RotateCcw size={12} aria-hidden />
-              Reset
-            </button>
-          )}
+          <div className="flex items-center gap-1">
+            {spend !== tight && (
+              <button
+                type="button"
+                onClick={() => setSpend(tight)}
+                title="Jump to a spending level that leaves about two months of savings"
+                className="touch-target inline-flex items-center gap-1.5 rounded px-2 text-xs font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
+              >
+                <TrendingDown size={12} aria-hidden />
+                Try tighter spending
+              </button>
+            )}
+            {isExploring && (
+              <button
+                type="button"
+                onClick={() => setSpend(monthlyAvgSpend)}
+                className="touch-target inline-flex items-center gap-1.5 rounded px-2 text-xs font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
+              >
+                <RotateCcw size={12} aria-hidden />
+                Reset
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -212,7 +230,12 @@ export function ProjectionExplorer({
             <>Drag to see how a spending habit would shape your runway.</>
           ) : (
             <>
-              <span className="font-medium text-[var(--color-foreground)]">
+              {/* Keyed on the label so the sentence fades in when the runway
+                  changes, not on every pixel of the drag. */}
+              <span
+                key={runway.label}
+                className="t-fade-in font-medium text-[var(--color-foreground)]"
+              >
                 {runway.label}
               </span>
               {delta.kind === "gain" && (

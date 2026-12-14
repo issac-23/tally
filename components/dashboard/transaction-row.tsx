@@ -79,12 +79,12 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
         </p>
       </div>
 
-      <div className="flex shrink-0 items-center">
+      <div className="flex shrink-0 items-center gap-3 sm:gap-0">
         <Link
           href={`/transactions/${t.id}/edit`}
           aria-label={`Edit ${primary === "—" ? "expense" : primary}`}
           title="Edit"
-          className="rounded p-2 text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
+          className="touch-target inline-flex items-center justify-center rounded p-2 text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
         >
           <Pencil size={16} aria-hidden />
         </Link>

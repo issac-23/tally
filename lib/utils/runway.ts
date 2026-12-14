@@ -5,7 +5,7 @@ import type { RunwayInfo, RunwayStatus } from "@/types";
  * Months of runway thresholds.
  * Adjust these and the whole app's color logic moves with it.
  */
-const RUNWAY_THRESHOLDS = {
+export const RUNWAY_THRESHOLDS = {
   GREEN_MIN: 6, // 6+ months → green
   YELLOW_MIN: 3, // 3-6 months → yellow
   ORANGE_MIN: 1, // 1-3 months → orange
