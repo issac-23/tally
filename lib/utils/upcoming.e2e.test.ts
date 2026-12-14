@@ -9,6 +9,17 @@
  *    month and stays on the 28th/30th instead of going back to the 31st;
  *  - a yearly series on Feb 29 skips non-leap years or lands on Mar 1,
  *    instead of Feb 28, and doesn't come back to Feb 29 in the next leap year;
+ *  - the newest row of a series is clamped (Feb 28 or Feb 29 for a 29th,
+ *    30th or 31st bill, Nov 30 for a quarterly 31st, Feb 28 for a yearly
+ *    Feb 29) and later dates stay on the clamped day instead of the day the
+ *    older rows show;
+ *  - a series that never clamps (the 15th, or the 28th all along) moves;
+ *  - a bill really moved to the 28th or 30th (an older row on a day that
+ *    isn't its month's end says so) goes back to the 31st;
+ *  - a lone row on Feb 28 with nothing older to go by doesn't step from 28;
+ *  - a row from another series (same merchant other cadence, other merchant
+ *    same cadence) changes the day;
+ *  - the day depends on the order the rows are passed in;
  *  - daily, weekly or biweekly steps are off by a day or skip a week;
  *  - quarterly, semiannual or yearly steps break crossing a year boundary
  *    (Nov -> Feb, Sep -> Mar, Dec -> Dec);
@@ -425,6 +436,17 @@ describe("the next 30 days, through loadFinancialPicture", () => {
       ],
     },
     {
+      name: "a 31st bill whose newest row is clamped to Feb 28",
+      now: "2027-03-15T12:00:00.000Z",
+      zone: "UTC",
+      window: ["2027-03-15", "2027-04-13"],
+      transactions: () => [
+        expense("2027-01-31", 1850, "monthly", { merchant: "Landlord" }),
+        expense("2027-02-28", 1850, "monthly", { merchant: "Landlord" }),
+      ],
+      expected: ["2027-03-31 charge Landlord 1850"],
+    },
+    {
       name: "an account with nothing recurring",
       now: "2027-01-31T02:30:00.000Z",
       zone: NY,
@@ -461,5 +483,135 @@ describe("upcomingRecurring on its own", () => {
     ]);
     // 0.1 + 0.1 and 0.2 + 0.2 - 0.2 are float noise without rounding.
     expect({ charges: u.charges, income: u.income, net: u.net }).toEqual({ charges: 0.2, income: 0.4, net: 0.2 });
+  });
+});
+
+describe("a clamped newest row steps from the series' own day", () => {
+  const bill = (date: string, recurrence = "monthly", merchant = "Landlord") => ({
+    amount: 10,
+    date,
+    recurrence,
+    merchant,
+  });
+
+  const cases = [
+    {
+      name: "31st, newest Feb 28",
+      rows: [bill("2027-01-31"), bill("2027-02-28")],
+      today: "2027-03-01",
+      days: 92,
+      expected: ["2027-03-31", "2027-04-30", "2027-05-31"],
+    },
+    {
+      name: "31st, rows passed newest first",
+      rows: [bill("2027-02-28"), bill("2027-01-31")],
+      today: "2027-03-01",
+      days: 31,
+      expected: ["2027-03-31"],
+    },
+    {
+      name: "30th, newest Feb 28",
+      rows: [bill("2027-01-30"), bill("2027-02-28")],
+      today: "2027-03-01",
+      days: 92,
+      expected: ["2027-03-30", "2027-04-30", "2027-05-30"],
+    },
+    {
+      name: "29th in a non-leap year, newest Feb 28",
+      rows: [bill("2027-01-29"), bill("2027-02-28")],
+      today: "2027-03-01",
+      days: 31,
+      expected: ["2027-03-29"],
+    },
+    {
+      name: "31st in a leap year, newest Feb 29",
+      rows: [bill("2028-01-31"), bill("2028-02-29")],
+      today: "2028-03-01",
+      days: 31,
+      expected: ["2028-03-31"],
+    },
+    {
+      name: "29th in a leap year, newest Feb 29",
+      rows: [bill("2028-01-29"), bill("2028-02-29")],
+      today: "2028-03-01",
+      days: 31,
+      expected: ["2028-03-29"],
+    },
+    {
+      name: "yearly on Feb 29, newest Feb 28",
+      rows: [bill("2024-02-29", "yearly"), bill("2025-02-28", "yearly")],
+      today: "2025-03-01",
+      // To Feb 29 2028.
+      days: 1096,
+      expected: ["2026-02-28", "2027-02-28", "2028-02-29"],
+    },
+    {
+      name: "quarterly on the 31st, newest Nov 30",
+      rows: [bill("2026-08-31", "quarterly"), bill("2026-11-30", "quarterly")],
+      today: "2027-01-01",
+      days: 151,
+      expected: ["2027-02-28", "2027-05-31"],
+    },
+    {
+      name: "the 15th never clamps",
+      rows: [bill("2027-01-15"), bill("2027-02-15")],
+      today: "2027-03-01",
+      days: 31,
+      expected: ["2027-03-15"],
+    },
+    {
+      name: "the 28th all along stays on the 28th",
+      rows: [bill("2026-12-28"), bill("2027-01-28"), bill("2027-02-28")],
+      today: "2027-03-01",
+      days: 61,
+      expected: ["2027-03-28", "2027-04-28"],
+    },
+    {
+      name: "moved from the 31st to the 28th",
+      rows: [bill("2027-01-31"), bill("2027-02-28"), bill("2027-03-28")],
+      today: "2027-04-01",
+      days: 30,
+      expected: ["2027-04-28"],
+    },
+    {
+      name: "moved from the 31st to the 30th",
+      rows: [bill("2027-01-31"), bill("2027-03-30"), bill("2027-04-30")],
+      today: "2027-05-01",
+      days: 31,
+      expected: ["2027-05-30"],
+    },
+    {
+      name: "a lone row on Feb 28",
+      rows: [bill("2027-02-28")],
+      today: "2027-03-01",
+      days: 61,
+      expected: ["2027-03-28", "2027-04-28"],
+    },
+  ];
+
+  it.each(cases)("$name", (c) => {
+    const u = upcomingRecurring(c.rows, [], c.today, "UTC", c.days);
+    expect(u.items.map((i) => i.date)).toEqual(c.expected);
+  });
+
+  it("only counts rows of the same series", () => {
+    const u = upcomingRecurring(
+      [
+        bill("2027-02-28"),
+        // Same merchant, other cadence; other merchant, same cadence.
+        bill("2027-01-31", "yearly"),
+        bill("2027-01-31", "monthly", "Gym"),
+      ],
+      [],
+      "2027-03-01",
+      "UTC",
+      61
+    );
+    expect(lines(u)).toEqual([
+      "2027-03-28 charge Landlord 10",
+      "2027-03-31 charge Gym 10",
+      "2027-04-28 charge Landlord 10",
+      "2027-04-30 charge Gym 10",
+    ]);
   });
 });
