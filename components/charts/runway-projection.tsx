@@ -181,7 +181,7 @@ export function RunwayProjection({
               </g>
             ))}
             {projection.points.map((_, i) =>
-              i % every === 0 || i === last ? (
+              (i % every === 0 && x(last) - x(i) >= 56) || i === last ? (
                 <text
                   key={i}
                   x={x(i)}
@@ -225,8 +225,10 @@ export function RunwayProjection({
                   strokeDasharray="10 4 2 4"
                 />
                 <text
-                  x={x(Math.floor(last / 2))}
-                  y={y(budgetLine.points[Math.floor(last / 2)]?.balance ?? 0) - 6}
+                  // A quarter of the way in: the rule reaches zero at a year by
+                  // definition, where the label would sit on the axis.
+                  x={x(Math.round(last / 4))}
+                  y={y(budgetLine.points[Math.round(last / 4)]?.balance ?? 0) - 8}
                   textAnchor="middle"
                   className="fill-[var(--color-foreground-muted)] font-mono text-[10px] uppercase tracking-[0.08em]"
                 >

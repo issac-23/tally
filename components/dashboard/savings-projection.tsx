@@ -59,11 +59,12 @@ function buildLabels(scale: ProjectionScale): string[] {
   for (let i = 1; i <= scale.periods; i++) {
     if (scale.unit === "month") {
       const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-      // January carries the year so a 2Y range doesn't show two "Jan"s.
+      // Past the first year, labels carry the year so a 2Y range doesn't
+      // show two "Dec"s.
       labels.push(
         d.toLocaleDateString("en-US", {
           month: "short",
-          year: d.getMonth() === 0 ? "2-digit" : undefined,
+          year: i > 12 ? "2-digit" : undefined,
         })
       );
       continue;
