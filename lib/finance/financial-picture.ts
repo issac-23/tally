@@ -166,7 +166,7 @@ export async function loadFinancialPicture(
       incomeSchedule,
       burnRate,
       hasSpendingData: last30.length > 0 || recurringRows.length > 0,
-      runway: calculateRunway(savings, monthly, burnRate),
+      runway: calculateRunway(savings, incomeSchedule, burnRate),
       projectionScale: projectionScale(projection.depletionMonth),
       spending: spendingSummary(last30, now, timeZone),
       commitments: commitmentBreakdown(recurringRows, monthly, todayKey),
