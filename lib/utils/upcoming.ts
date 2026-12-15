@@ -163,8 +163,11 @@ export function upcomingRecurring(
     if (source.pay_on && anchor > today) {
       const cadence = DAY_STEPS[recurrenceOption(source.recurrence).value];
       if (cadence) {
-        const floor = addDays(today, -cadence);
-        while (addDays(from, -cadence) >= floor) from = addDays(from, -cadence);
+        // Back to the last pay day before today, in one jump.
+        const [ay, am, ad] = anchor.split("-").map(Number);
+        const [ty, tm, td] = today.split("-").map(Number);
+        const ahead = (Date.UTC(ay, am - 1, ad) - Date.UTC(ty, tm - 1, td)) / 864e5;
+        from = addDays(anchor, -(Math.floor(ahead / cadence) + 1) * cadence);
       } else {
         const [y, , d] = anchor.split("-").map(Number);
         const year = Math.min(y, Number(today.slice(0, 4)) - 1);

@@ -6,9 +6,10 @@
  * every month, a dividend twice a year.
  */
 
-import { monthKey } from "./calendar";
+import { addDays, latestDayOnEarth, monthKey } from "./calendar";
 import { RECURRENCE_OPTIONS, monthlyEquivalent } from "./recurrence";
 import {
+  type Field,
   optionalIsoDate,
   positiveMoney,
   recurrenceField,
@@ -127,11 +128,29 @@ export type IncomeValidation =
   | { ok: true; fields: IncomeFields }
   | { ok: false; error: string };
 
+/** Postgres `date` has no year 0, and a typo'd year shouldn't be storable. */
+const MIN_DATE = "1900-01-01";
+/** About ten years ahead: far enough for any real contract, not a 9999 typo. */
+const MAX_YEARS_AHEAD_DAYS = 3653;
+
+function boundedDate(input: string | null | undefined, what: string, today: string): Field<string | null> {
+  const date = optionalIsoDate(input, `That ${what} isn't a real date.`);
+  if (!date.ok || date.value === null) return date;
+  if (date.value < MIN_DATE) return { ok: false, error: `That ${what} is too far in the past.` };
+  if (date.value > addDays(today, MAX_YEARS_AHEAD_DAYS)) {
+    return { ok: false, error: `That ${what} is too far ahead.` };
+  }
+  return date;
+}
+
 /**
  * Checked here as well as by the CHECK constraints, so a bad value comes
  * back as a readable message instead of a Postgres error.
  */
-export function validateIncomeInput(input: IncomeInput): IncomeValidation {
+export function validateIncomeInput(
+  input: IncomeInput,
+  today: string = latestDayOnEarth()
+): IncomeValidation {
   const name = requiredText(
     input.name,
     MAX_INCOME_NAME_LENGTH,
@@ -150,14 +169,14 @@ export function validateIncomeInput(input: IncomeInput): IncomeValidation {
   );
   if (!recurrence.ok) return recurrence;
 
-  const startsOn = optionalIsoDate(input.starts_on, "That start date isn't a real date.");
+  const startsOn = boundedDate(input.starts_on, "start date", today);
   if (!startsOn.ok) return startsOn;
-  const endsOn = optionalIsoDate(input.ends_on, "That end date isn't a real date.");
+  const endsOn = boundedDate(input.ends_on, "end date", today);
   if (!endsOn.ok) return endsOn;
   if (startsOn.value && endsOn.value && endsOn.value < startsOn.value) {
     return { ok: false, error: "It can't end before it starts." };
   }
-  const payOn = optionalIsoDate(input.pay_on, "That pay day isn't a real date.");
+  const payOn = boundedDate(input.pay_on, "pay day", today);
   if (!payOn.ok) return payOn;
   // Either would never be paid (income_sources_pay_on_in_range, migration 011).
   if (payOn.value && endsOn.value && payOn.value > endsOn.value) {

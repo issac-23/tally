@@ -10,7 +10,8 @@ export function blankToNull(value: string | null | undefined): string | null {
 }
 
 export function isIsoDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  // Postgres `date` has no year 0, though a JS Date round-trips it.
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "0001") {
     return false;
   }
   // `new Date("2026-02-31")` rolls over to March rather than failing, so
