@@ -1,14 +1,10 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { resolveSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 import { orThrow } from "@/lib/store/types";
 import { ExpenseForm } from "@/components/forms/expense-form";
 
 export default async function NewTransactionPage() {
-  const session = await resolveSession();
-  if (session.kind === "anonymous") {
-    redirect("/");
-  }
+  const session = await requireSession();
   const { store } = session;
 
   // Categories visible to this user (presets + their own), presets first.

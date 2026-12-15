@@ -18,6 +18,7 @@
 
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { classifyVisitor } from "@/lib/demo/cookie";
 import { DEMO_USER_ID } from "@/lib/demo/data";
@@ -79,6 +80,17 @@ export const resolveSession = cache(async (): Promise<Session> => {
     demoStore: () => createReadOnlyDemoStore(new Date(), timeZone),
   });
 });
+
+/** The signed-in or demo visitor; anyone else is sent to the landing page. */
+export async function requireSession(): Promise<
+  Exclude<Session, { kind: "anonymous" }>
+> {
+  const session = await resolveSession();
+  if (session.kind === "anonymous") {
+    redirect("/");
+  }
+  return session;
+}
 
 /**
  * The zone to read this request's day keys in: what the browser reported

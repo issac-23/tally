@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { Inbox, Plus } from "lucide-react";
-import { resolveSession, viewerTimeZone } from "@/lib/session";
+import { requireSession, viewerTimeZone } from "@/lib/session";
 import { SavingsProjectionSection } from "@/components/dashboard/savings-projection";
 import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
 import { BudgetPanel } from "@/components/dashboard/budget-panel";
@@ -15,10 +15,7 @@ import { loadFinancialPicture } from "@/lib/finance/financial-picture";
 import { EmptyPanel } from "@/components/ui/empty-panel";
 
 export default async function DashboardPage() {
-  const session = await resolveSession();
-  if (session.kind === "anonymous") {
-    redirect("/");
-  }
+  const session = await requireSession();
   const { user, store } = session;
 
   // The windows below are cut from the day the viewer is on, not the day

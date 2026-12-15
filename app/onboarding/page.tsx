@@ -1,14 +1,11 @@
 import { redirect } from "next/navigation";
-import { resolveSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 import { orThrow } from "@/lib/store/types";
 import { Logo } from "@/components/ui/logo";
 import { OnboardingForm } from "./onboarding-form";
 
 export default async function OnboardingPage() {
-  const session = await resolveSession();
-  if (session.kind === "anonymous") {
-    redirect("/");
-  }
+  const session = await requireSession();
   const { user, store } = session;
 
   const profile = orThrow(await store.profiles.get(user.id));
