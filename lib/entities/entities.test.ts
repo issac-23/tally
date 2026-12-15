@@ -9,8 +9,7 @@ import { createIncomeSource, deleteIncomeSource, PAY_DAY_NOT_READY } from "./inc
 import { createCategory, deleteCategory } from "./category";
 import { completeOnboarding, updateSavings } from "./profile";
 import type { WriteResult } from "./write";
-
-const USER_ID = "00000000-0000-4000-8000-000000000001";
+import { USER as USER_ID } from "@/lib/test-support";
 
 function fixture(scenario = "full"): Store {
   return createFixtureStore({ scenario });

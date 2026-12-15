@@ -39,9 +39,8 @@ import { removeBudget, setBudget } from "./budget";
 import { deleteCategory } from "./category";
 import { CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { DEMO_READ_ONLY, PAGES } from "./write";
+import { OTHER, USER } from "@/lib/test-support";
 
-const USER = "00000000-0000-4000-8000-000000000001";
-const OTHER = "00000000-0000-4000-8000-000000000002";
 // 05:00 UTC on March 1st is still 21:00 on February 28th in Los Angeles, so
 // the server's month and the viewer's month differ.
 const NOW = new Date("2026-03-01T05:00:00Z");
