@@ -18,7 +18,7 @@ export interface TransactionFilter {
   query: string;
   /** A category id, or "" for every category. */
   categoryId: string;
-  /** Show only standing commitments. */
+  /** Show only rows that recur (every logged row of a series, ended or not). */
   recurringOnly: boolean;
 }
 

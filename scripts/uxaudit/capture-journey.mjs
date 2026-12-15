@@ -145,7 +145,7 @@ writeFileSync(
       cold_start: true,
       viewport_only: journey.viewport_only === true,
       total_steps: (journey.steps ?? []).length,
-      completed_steps: steps.filter((s) => s.status === "ok").length,
+      completed_steps: steps.filter((s) => s.status === "ok" && s.action !== "initial-load" && s.action !== "final-state").length,
       failed_at: failed ? failed.idx : null,
       frame_diff: { total_frames: hashes.length, unique_frames: unique.size, max_identical_run: maxRun, capture_made_progress: unique.size >= 3 },
       steps,

@@ -62,7 +62,7 @@ describe("filterTransactions", () => {
     ).toEqual(["4"]);
   });
 
-  it("keeps only standing commitments when asked", () => {
+  it("keeps only recurring rows when asked", () => {
     const rows = [
       { id: "1", merchant: "Greystar", recurrence: "monthly" },
       { id: "2", merchant: "Uniqlo", recurrence: "once" },
