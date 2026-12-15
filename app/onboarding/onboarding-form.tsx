@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { completeOnboarding } from "./actions";
 
 interface OnboardingFormProps {
@@ -18,10 +20,17 @@ export function OnboardingForm({ initialSavings = 0 }: OnboardingFormProps) {
     setError(null);
     setSubmitting(true);
 
-    const result = await completeOnboarding(
-      Number(savings),
-      Number(salary)
-    );
+    // A rejected call (offline, 500) lands here too.
+    let result: { error?: string } | undefined;
+    try {
+      result = await completeOnboarding(Number(savings), Number(salary));
+    } catch (err) {
+      // On success the action's redirect() rejects here; the router is
+      // already navigating, so stay disabled rather than show an error.
+      if (isRedirectError(err)) return;
+      console.error(err);
+      result = { error: GENERIC_ERROR };
+    }
 
     if (result?.error) {
       setError(result.error);
@@ -55,7 +64,7 @@ export function OnboardingForm({ initialSavings = 0 }: OnboardingFormProps) {
       </button>
 
       {error && (
-        <p className="text-xs text-[var(--color-status-red)] text-center">
+        <p role="alert" className="text-xs text-[var(--color-status-red)] text-center">
           {error}
         </p>
       )}
@@ -75,9 +84,10 @@ interface FieldProps {
 }
 
 function Field({ label, hint, value, onChange }: FieldProps) {
+  const id = useId();
   return (
     <div className="space-y-1.5">
-      <label className="block text-sm font-medium text-[var(--color-foreground)]">
+      <label htmlFor={id} className="block text-sm font-medium text-[var(--color-foreground)]">
         {label}
       </label>
       <p className="text-xs text-[var(--color-foreground-muted)] leading-relaxed">
@@ -88,6 +98,7 @@ function Field({ label, hint, value, onChange }: FieldProps) {
           $
         </span>
         <input
+          id={id}
           type="number"
           inputMode="decimal"
           step="0.01"

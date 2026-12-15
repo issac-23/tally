@@ -4,6 +4,8 @@ import { useState } from "react";
 import { createTransaction } from "@/app/(dashboard)/transactions/new/actions";
 import { updateTransaction } from "@/app/(dashboard)/transactions/actions";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { today as todayKey } from "@/lib/utils/calendar";
 import {
   RECURRENCE_OPTIONS,
@@ -91,9 +93,19 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
 
     // Both actions redirect on success, so anything that comes back is a
     // failure and the form has to stay usable.
-    const result = transaction
-      ? await updateTransaction(transaction.id, current)
-      : await createTransaction(current);
+    // A rejected call (offline, 500, body too large) lands here too.
+    let result: { error?: string } | undefined;
+    try {
+      result = transaction
+        ? await updateTransaction(transaction.id, current)
+        : await createTransaction(current);
+    } catch (err) {
+      // On success the action's redirect() rejects here; the router is
+      // already navigating, so stay disabled rather than show an error.
+      if (isRedirectError(err)) return;
+      console.error(err);
+      result = { error: GENERIC_ERROR };
+    }
 
     if (result?.error) {
       setError(result.error);

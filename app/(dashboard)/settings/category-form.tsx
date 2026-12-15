@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { Tag } from "lucide-react";
 import { createCategory, deleteCategory } from "./actions";
 import { SuccessCheck } from "@/components/ui/success-check";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
 import { CATEGORY_PALETTE } from "@/lib/utils/category-palette";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/lib/utils/limits";
@@ -22,6 +23,7 @@ interface CategoryFormProps {
 }
 
 export function CategoryForm({ categories }: CategoryFormProps) {
+  const nameId = useId();
   const [name, setName] = useState("");
   const [color, setColor] = useState<string>(CATEGORY_COLORS[0]);
   const [submitting, setSubmitting] = useState(false);
@@ -37,7 +39,13 @@ export function CategoryForm({ categories }: CategoryFormProps) {
     setError(null);
     setSuccess(false);
 
-    const result = await createCategory(name, color);
+    let result: { error?: string };
+    try {
+      result = await createCategory(name, color);
+    } catch (err) {
+      console.error(err);
+      result = { error: GENERIC_ERROR };
+    }
 
     if (result.error) {
       setError(result.error);
@@ -53,10 +61,11 @@ export function CategoryForm({ categories }: CategoryFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-1.5">
-        <label className="label-mono block">
+        <label htmlFor={nameId} className="label-mono block">
           Category name
         </label>
         <input
+          id={nameId}
           ref={shakeRef}
           type="text"
           value={name}
@@ -79,12 +88,12 @@ export function CategoryForm({ categories }: CategoryFormProps) {
           Color
         </legend>
         <div className="flex flex-wrap gap-2">
-          {CATEGORY_COLORS.map((c) => (
+          {CATEGORY_COLORS.map((c, i) => (
             <button
               key={c}
               type="button"
               onClick={() => setColor(c)}
-              aria-label={`Use category color ${c}`}
+              aria-label={`Colour ${i + 1} of ${CATEGORY_COLORS.length}, ${c}`}
               aria-pressed={color === c}
               className={`h-9 w-9 rounded border transition-transform hover:scale-105 ${
                 color === c
@@ -115,7 +124,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
         </p>
       </div>
 
-      {error && <p className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>}
+      {error && <p role="alert" className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>}
 
       <CategoryList categories={categories} />
     </form>
@@ -166,7 +175,14 @@ function CategoryRow({ category }: { category: CustomCategory }) {
       return;
     }
     startTransition(async () => {
-      const result = await deleteCategory(category.id);
+      setError(null);
+      let result: { error?: string };
+      try {
+        result = await deleteCategory(category.id);
+      } catch (err) {
+        console.error(err);
+        result = { error: GENERIC_ERROR };
+      }
       if (result.error) {
         setError(result.error);
         setConfirming(false);
@@ -186,14 +202,15 @@ function CategoryRow({ category }: { category: CustomCategory }) {
         {category.name}
       </span>
 
-      {error ? (
-        <span className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</span>
-      ) : (
-        <button
+      {error && (
+        <span role="alert" className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</span>
+      )}
+      <button
           type="button"
           onClick={handleDelete}
           onBlur={() => setConfirming(false)}
           disabled={isPending}
+          aria-label={confirming ? `Tap to confirm removing ${category.name}` : `Remove ${category.name} category`}
           className={`shrink-0 rounded px-2 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
             confirming
               ? "bg-[var(--color-status-red-bg)] text-[var(--color-status-red)] hover:bg-[var(--color-status-red)] hover:text-[var(--color-background)]"
@@ -202,7 +219,6 @@ function CategoryRow({ category }: { category: CustomCategory }) {
         >
           {isPending ? "Removing…" : confirming ? "Confirm" : "Remove"}
         </button>
-      )}
     </li>
   );
 }
