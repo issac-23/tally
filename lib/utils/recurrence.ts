@@ -146,13 +146,15 @@ export function seriesKey(
   ].join("|");
 }
 
+/** Monthly cost of rows already collapsed into series. */
+export function sumMonthly(series: RecurringLike[]): number {
+  return series.reduce((sum, t) => sum + monthlyEquivalent(t.amount, t.recurrence), 0);
+}
+
 /** Total monthly cost of every standing commitment. */
 export function recurringMonthlyTotal(
   transactions: RecurringLike[],
   asOf?: string
 ): number {
-  return recurringSeries(transactions, asOf).reduce(
-    (sum, t) => sum + monthlyEquivalent(t.amount, t.recurrence),
-    0
-  );
+  return sumMonthly(recurringSeries(transactions, asOf));
 }

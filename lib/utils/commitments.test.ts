@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { commitmentBreakdown } from "./commitments";
+import { recurringMonthlyTotal } from "./recurrence";
 
 const HOUSING = { id: "cat-housing", name: "Housing", icon: "home", color: "#1d4ed8" };
 const FUN = { id: "cat-fun", name: "Entertainment", icon: "tv", color: "#c026d3" };
@@ -109,5 +110,20 @@ describe("commitmentBreakdown", () => {
     const second = commitmentBreakdown([row({ amount: 1950 })], 4200).commitments[0].key;
     // Keyed on identity, not price, so a rent rise isn't a new commitment.
     expect(first).toBe(second);
+  });
+
+  it("totals the same as recurringMonthlyTotal", () => {
+    const rows = [
+      row({ date: "2026-08-01" }),
+      row(),
+      row({ amount: 1200, recurrence: "yearly", merchant: "Geico", category: null }),
+      row({ amount: 15.99, merchant: "Netflix", category: FUN, ends_on: "2026-10-01" }),
+      row({ amount: 40, recurrence: "once", merchant: "Lunch" }),
+    ];
+    for (const asOf of [undefined, "2026-09-15", "2026-11-01"]) {
+      expect(commitmentBreakdown(rows, 4200, asOf).total).toBe(
+        recurringMonthlyTotal(rows, asOf)
+      );
+    }
   });
 });
