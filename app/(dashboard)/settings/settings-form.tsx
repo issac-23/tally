@@ -106,7 +106,7 @@ function Field({ label, value, onChange }: FieldProps) {
             const v = e.target.value;
             onChange(v === "" ? "" : Number(v));
           }}
-          className="w-full bg-white border border-[var(--color-border-strong)] rounded pl-7 pr-3 py-2.5 text-[var(--color-foreground)] focus:outline-none focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand-subtle)] transition-all"
+          className="w-full bg-[var(--color-surface-raised)] border border-[var(--color-border-strong)] rounded pl-7 pr-3 py-2.5 text-[var(--color-foreground)] focus:outline-none focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand-subtle)] transition-all"
         />
       </div>
     </div>

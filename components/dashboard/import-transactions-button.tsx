@@ -29,8 +29,8 @@ type View =
 
 const buttonClass =
   "inline-flex w-full items-center justify-center gap-2 rounded border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto";
-const plainClass = `${buttonClass} border-[var(--color-border-strong)] bg-white text-[var(--color-foreground)] hover:bg-[var(--color-surface)]`;
-const primaryClass = `${buttonClass} border-[var(--color-brand)] bg-[var(--color-brand)] text-white hover:opacity-90`;
+const plainClass = `${buttonClass} border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] text-[var(--color-foreground)] hover:bg-[var(--color-surface)]`;
+const primaryClass = `${buttonClass} border-[var(--color-brand)] bg-[var(--color-brand)] text-[var(--color-on-brand)] hover:opacity-90`;
 
 export function ImportTransactionsButton() {
   const [view, setView] = useState<View>({ kind: "closed" });

@@ -87,7 +87,7 @@ function BudgetRowForm({ row }: { row: BudgetRow }) {
             }}
             placeholder="Monthly budget in dollars"
             aria-invalid={error ? true : undefined}
-            className="t-input min-w-0 flex-1 rounded border border-[var(--color-border-strong)] bg-white px-3 py-2 text-[var(--color-foreground)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] [&.is-error]:border-[var(--color-status-red)]"
+            className="t-input min-w-0 flex-1 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2 text-[var(--color-foreground)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] [&.is-error]:border-[var(--color-status-red)]"
           />
           <button
             type="submit"
