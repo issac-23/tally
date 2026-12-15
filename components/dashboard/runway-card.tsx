@@ -30,8 +30,8 @@ export function statusMessage(runway: RunwayInfo): string {
       // Green also covers a long but finite runway, where spending is above
       // income and savings make up the difference.
       return isFinite(runway.months_remaining)
-        ? "Spending is above income, and savings cover the gap for now."
-        : "You're spending less than you bring in.";
+        ? "All clear for now: spending is above income, but savings cover the gap."
+        : "All clear: you're spending less than you bring in.";
     case "yellow":
       return over > 0
         ? `You're ${formatCurrency(over)}/mo above a sustainable pace.`

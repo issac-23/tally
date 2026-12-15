@@ -11,6 +11,10 @@ interface SavingsProjectionSectionProps {
   monthlyAvgSpend: number;
   /** See RunwayFigure — no spending logged means no honest projection. */
   hasSpendingData?: boolean;
+  /** Clock time the figures were worked out, already in the viewer's zone. */
+  updatedAt: string;
+  /** Demo data: the stamp says so instead of claiming an update. */
+  sample?: boolean;
 }
 
 /**
@@ -30,6 +34,8 @@ export function SavingsProjectionSection({
   incomeSchedule,
   monthlyAvgSpend,
   hasSpendingData = true,
+  updatedAt,
+  sample = false,
 }: SavingsProjectionSectionProps) {
   return (
     <ProjectionExplorer
@@ -44,6 +50,8 @@ export function SavingsProjectionSection({
         scale.unit === "month" ? { ...scale, periods: 24 } : scale
       )}
       hasSpendingData={hasSpendingData}
+      updatedAt={updatedAt}
+      sample={sample}
     />
   );
 }
