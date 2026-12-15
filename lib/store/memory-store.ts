@@ -321,6 +321,12 @@ export function createMemoryStore(options: MemoryOptions): Store {
           return stored(true);
         }),
 
+      unmarkOnboarded: (userId) =>
+        write(userId, () => {
+          if (data.profile && data.profile.id === userId) data.profile.onboarded = false;
+          return stored(undefined);
+        }),
+
       createOnboarded: (userId, savings) =>
         write(userId, () => {
           const bad = savingsViolation(savings);

@@ -98,6 +98,8 @@ export interface Store {
      * when this call was the one that flipped it.
      */
     markOnboarded(userId: string, savings: number): Promise<StoreResult<boolean>>;
+    /** Undo `markOnboarded` when the rest of onboarding failed, so a retry starts clean. */
+    unmarkOnboarded(userId: string): Promise<StoreResult<void>>;
     /** Insert an onboarded profile. A `duplicate` means one already exists. */
     createOnboarded(userId: string, savings: number): Promise<StoreResult<void>>;
   };
