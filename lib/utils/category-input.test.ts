@@ -16,6 +16,11 @@ describe("validateCategoryInput", () => {
     expect(validateCategoryInput("x".repeat(33), "#112233").ok).toBe(false);
   });
 
+  it("counts the minimum in characters too, so one emoji is too short", () => {
+    expect(validateCategoryInput("😀", "#112233").ok).toBe(false);
+    expect(validateCategoryInput("😀😀", "#112233").ok).toBe(true);
+  });
+
   it("counts an emoji as one character", () => {
     expect(validateCategoryInput("😀".repeat(32), "#112233").ok).toBe(true);
     expect(validateCategoryInput("😀".repeat(33), "#112233").ok).toBe(false);
