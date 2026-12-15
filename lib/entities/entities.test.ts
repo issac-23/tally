@@ -287,4 +287,29 @@ describe("profile writes", () => {
     const sources = await store.incomeSources.list();
     expect(sources.ok && sources.value).toHaveLength(1);
   });
+
+  it("a failed salary insert leaves onboarding open, so the retry adds the salary", async () => {
+    const base = fixture("new");
+    let failNext = true;
+    const store: Store = {
+      ...base,
+      incomeSources: {
+        ...base.incomeSources,
+        add: async (...args) => {
+          if (failNext) {
+            failNext = false;
+            return { ok: false, error: { kind: "failed", cause: new Error("boom") } };
+          }
+          return base.incomeSources.add(...args);
+        },
+      },
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect((await completeOnboarding(store, USER_ID, 5000, 3000)).ok).toBe(false);
+    expect((await completeOnboarding(store, USER_ID, 5000, 3000)).ok).toBe(true);
+
+    const sources = await store.incomeSources.list();
+    expect(sources.ok && sources.value.map((s) => s.name)).toEqual(["Salary"]);
+  });
 });

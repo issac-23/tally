@@ -160,6 +160,9 @@ export function createSupabaseStore(client: SupabaseClient): Store {
         if (error) return failure(error);
         return stored(Array.isArray(data) && data.length > 0);
       },
+      unmarkOnboarded(userId) {
+        return done(client.from("profiles").update({ onboarded: false }).eq("id", userId));
+      },
       createOnboarded(userId, savings) {
         return done(
           client

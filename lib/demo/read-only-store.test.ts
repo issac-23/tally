@@ -36,6 +36,7 @@ function everyWrite(store: Store) {
   return {
     "profiles.setSavings": () => store.profiles.setSavings(u, 100),
     "profiles.markOnboarded": () => store.profiles.markOnboarded(u, 100),
+    "profiles.unmarkOnboarded": () => store.profiles.unmarkOnboarded(u),
     "profiles.createOnboarded": () => store.profiles.createOnboarded(u, 100),
     "incomeSources.add": () =>
       store.incomeSources.add(u, {

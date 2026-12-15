@@ -33,6 +33,7 @@ export function createReadOnlyDemoStore(
       get: data.profiles.get,
       setSavings: refused,
       markOnboarded: refused,
+      unmarkOnboarded: refused,
       createOnboarded: refused,
     },
     incomeSources: {

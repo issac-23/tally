@@ -75,7 +75,13 @@ export async function completeOnboarding(
   // It can be edited or deleted in Settings like any other income source.
   if (salary) {
     const added = await store.incomeSources.add(userId, salary.fields);
-    if (!added.ok) return failStore("completeOnboarding", added.error);
+    if (!added.ok) {
+      // Without the salary the user isn't really onboarded; reopen onboarding
+      // so a retry can add it instead of hitting the already-onboarded path.
+      const reopened = await store.profiles.unmarkOnboarded(userId);
+      if (!reopened.ok) console.error("completeOnboarding: could not reopen onboarding", reopened.error);
+      return failStore("completeOnboarding", added.error);
+    }
   }
 
   return ok(PAGES.dashboard, PAGES.settings);
