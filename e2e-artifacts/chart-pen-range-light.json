@@ -1,0 +1,25 @@
+{
+  "penKeyboard": {
+    "start": 3045,
+    "afterDown": 3100,
+    "max": 10000
+  },
+  "penMouse": {
+    "start": 3045,
+    "afterDragUp": 2800,
+    "afterDragDown": 3400
+  },
+  "range": {
+    "6M": "Savings projection: $14,250 today, $22,379 by Jun.",
+    "1Y": "Savings projection: $14,250 today, $27,507 by Dec.",
+    "2Y": "Savings projection: $14,250 today, $37,765 by Dec 28."
+  },
+  "lightOnly": {
+    "htmlClass": "mHgFza_variable P_cO4W_variable h-full",
+    "dataTheme": null,
+    "colorScheme": "light",
+    "background": "rgb(230, 236, 228)",
+    "saved": null
+  },
+  "scrollbarColor": "rgb(122, 133, 144) rgba(0, 0, 0, 0)"
+}
