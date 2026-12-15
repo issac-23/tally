@@ -8,9 +8,9 @@ import { fail, NOT_SIGNED_IN, type Store, type WriteResult } from "./write";
  * pages it said it touched. The action keeps only what is its own: its name,
  * its arguments and where it sends the user afterwards.
  */
-export async function runWrite(
-  write: (store: Store, userId: string) => Promise<WriteResult>
-): Promise<WriteResult> {
+export async function runWrite<T = never>(
+  write: (store: Store, userId: string) => Promise<WriteResult<T>>
+): Promise<WriteResult<T>> {
   const session = await resolveSession();
   if (session.kind === "anonymous") {
     return fail(NOT_SIGNED_IN);

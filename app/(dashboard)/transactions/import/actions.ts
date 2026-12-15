@@ -31,13 +31,12 @@ export async function importAction(text: string): Promise<ImportResult> {
   const nothing = { ok: false, added: 0, duplicates: 0, rejected: [] };
   if (typeof text !== "string") return { ...nothing, error: NOT_TEXT };
 
-  let outcome: ImportResult | undefined;
   const result = await runWrite(async (store, userId) => {
-    outcome = await importTransactions(store, userId, text);
+    const outcome = await importTransactions(store, userId, text);
     // A partial import still changed the pages.
     return outcome.ok || outcome.added > 0
-      ? ok(PAGES.dashboard, PAGES.transactions)
-      : fail(outcome.error ?? "");
+      ? { ...ok(PAGES.dashboard, PAGES.transactions), data: outcome }
+      : { ...fail(outcome.error ?? ""), data: outcome };
   });
-  return outcome ?? { ...nothing, error: result.ok ? undefined : result.error };
+  return result.data ?? { ...nothing, error: result.ok ? undefined : result.error };
 }
