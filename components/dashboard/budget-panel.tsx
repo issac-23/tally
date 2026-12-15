@@ -3,8 +3,7 @@ import type { BudgetUsage } from "@/lib/utils/budgets";
 import { formatCurrency } from "@/lib/utils/format";
 import { CategoryIcon } from "@/components/ui/category-icon";
 
-const COLS =
-  "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 sm:gap-x-6";
+const NUM = "pl-3 text-right tabular-nums sm:pl-6";
 
 function statusText(b: BudgetUsage): string | null {
   if (b.level === "over") return `Over budget by ${formatCurrency(b.spent - b.budget)}`;
@@ -36,81 +35,87 @@ export function BudgetPanel({ budgets }: { budgets: BudgetUsage[] }) {
 
       {/* Only categories that have a budget are listed, so every row has
           real Budgeted and Balance figures. This calendar month. */}
-      <div role="table" aria-label="Monthly budgets" className="text-sm">
-        <div
-          role="row"
-          className={`${COLS} border-b border-[var(--color-border)] pb-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]`}
-        >
-          <span role="columnheader">Category</span>
-          <span role="columnheader" className="text-right">Budgeted</span>
-          <span role="columnheader" className="text-right">Spent</span>
-          <span role="columnheader" className="text-right">Balance</span>
-        </div>
+      <table aria-label="Monthly budgets" className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-[var(--color-border)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]">
+            <th scope="col" className="pb-2 text-left font-normal">Category</th>
+            <th scope="col" className="pb-2 pl-3 text-right font-normal sm:pl-6">Budgeted</th>
+            <th scope="col" className="pb-2 pl-3 text-right font-normal sm:pl-6">Spent</th>
+            <th scope="col" className="pb-2 pl-3 text-right font-normal sm:pl-6">Balance</th>
+          </tr>
+        </thead>
         {budgets.map((b) => {
           const status = statusText(b);
           const percent = Math.min(100, Math.round(b.ratio * 100));
           const balance = b.budget - b.spent;
+          // One tbody per budget: its figures row, then a row for the bar and
+          // status line, which span the table.
           return (
-            <div key={b.categoryId} role="row" className="border-b border-[var(--color-border)] py-2.5">
-              <div className={`${COLS} items-center`}>
-                <span role="cell" className="flex min-w-0 items-center gap-2.5">
-                  <span className="shrink-0" style={{ color: b.color }}>
-                    <CategoryIcon name={b.icon} size={14} />
+            <tbody key={b.categoryId} className="border-b border-[var(--color-border)]">
+              <tr>
+                <th scope="row" className="max-w-0 pt-2.5 text-left font-normal">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="shrink-0" style={{ color: b.color }}>
+                      <CategoryIcon name={b.icon} size={14} />
+                    </span>
+                    <span className="truncate text-[var(--color-foreground)]">{b.name}</span>
                   </span>
-                  <span className="truncate text-[var(--color-foreground)]">{b.name}</span>
-                </span>
-                <span role="cell" className="text-right tabular-nums text-[var(--color-foreground-muted)]">
+                </th>
+                <td className={`${NUM} pt-2.5 text-[var(--color-foreground-muted)]`}>
                   {formatCurrency(b.budget)}
-                </span>
-                <span role="cell" className="text-right tabular-nums text-[var(--color-foreground)]">
+                </td>
+                <td className={`${NUM} pt-2.5 text-[var(--color-foreground)]`}>
                   {formatCurrency(b.spent)}
-                </span>
-                <span
-                  role="cell"
-                  className="text-right tabular-nums"
+                </td>
+                <td
+                  className={`${NUM} pt-2.5`}
                   style={{
                     color: balance < 0 ? "var(--color-status-red)" : "var(--color-foreground)",
                   }}
                 >
                   {balance < 0 ? "−" : ""}
                   {formatCurrency(Math.abs(balance))}
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label={`${b.name} budget used`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-                aria-valuetext={`${formatCurrency(b.spent)} of ${formatCurrency(b.budget)}${status ? `, ${status}` : ""}`}
-                className="mt-1.5 h-0.5 bg-[var(--color-surface)]"
-              >
-                <div
-                  className="h-full"
-                  style={{
-                    width: `${percent}%`,
-                    backgroundColor:
-                      b.level === "over"
-                        ? "var(--color-status-red)"
-                        : "var(--color-foreground-muted)",
-                  }}
-                />
-              </div>
-              {status && (
-                <p
-                  className={`mt-1 text-xs font-medium ${
-                    b.level === "over"
-                      ? "text-[var(--color-status-red)]"
-                      : "text-[var(--color-status-orange)]"
-                  }`}
-                >
-                  {status}
-                </p>
-              )}
-            </div>
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={4} className="pb-2.5 pt-1.5">
+                  <div
+                    role="progressbar"
+                    aria-label={`${b.name} budget used`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    aria-valuetext={`${formatCurrency(b.spent)} of ${formatCurrency(b.budget)}${status ? `, ${status}` : ""}`}
+                    className="h-0.5 bg-[var(--color-surface)]"
+                  >
+                    <div
+                      className="h-full"
+                      style={{
+                        width: `${percent}%`,
+                        backgroundColor:
+                          b.level === "over"
+                            ? "var(--color-status-red)"
+                            : "var(--color-foreground-muted)",
+                      }}
+                    />
+                  </div>
+                  {status && (
+                    <p
+                      className={`mt-1 text-xs font-medium ${
+                        b.level === "over"
+                          ? "text-[var(--color-status-red)]"
+                          : "text-[var(--color-status-orange)]"
+                      }`}
+                    >
+                      {status}
+                    </p>
+                  )}
+                </td>
+              </tr>
+            </tbody>
           );
         })}
-      </div>
+      </table>
     </section>
   );
 }
