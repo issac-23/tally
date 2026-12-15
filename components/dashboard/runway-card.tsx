@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import type { RunwayInfo, RunwayStatus } from "@/types";
 import { formatCurrency } from "@/lib/utils/format";
 import { DAYS_PER_MONTH, describeMonths } from "@/lib/utils/calendar";
-import { RUNWAY_THRESHOLDS } from "@/lib/utils/runway";
+import {
+  MAX_RUNWAY_MONTHS,
+  RUNWAY_THRESHOLDS,
+  displayMonths,
+} from "@/lib/utils/runway";
 import { RollingNumber } from "@/components/ui/rolling-number";
 
 /**
@@ -16,8 +20,16 @@ const statusStyles: Record<
   { fg: string; label: string; alarm: boolean }
 > = {
   green: { fg: "var(--color-status-green)", label: "Healthy", alarm: false },
-  yellow: { fg: "var(--color-status-yellow)", label: "Watch closely", alarm: false },
-  orange: { fg: "var(--color-status-orange)", label: "Getting tight", alarm: true },
+  yellow: {
+    fg: "var(--color-status-yellow)",
+    label: "Watch closely",
+    alarm: false,
+  },
+  orange: {
+    fg: "var(--color-status-orange)",
+    label: "Getting tight",
+    alarm: true,
+  },
   red: { fg: "var(--color-status-red)", label: "Critical", alarm: true },
 };
 
@@ -97,11 +109,18 @@ export function RunwayFigure({
                 // "8.4 months" -> "8.4" set large with "months" beside it.
                 // The unit follows where the roll is headed, not where it has
                 // got to, so it can't flip between months and days mid-roll.
+                if (runway.months_remaining >= MAX_RUNWAY_MONTHS) {
+                  return (
+                    <span className="text-[clamp(40px,12vw,80px)]">
+                      Over 50 years
+                    </span>
+                  );
+                }
                 const [amount, unit] =
-                  runway.months_remaining < 1
+                  displayMonths(runway.months_remaining) < 1
                     ? describeMonths(
                         Math.min(months, 1 - 1 / DAYS_PER_MONTH / 2),
-                        0
+                        0,
                       ).split(" ")
                     : describeMonths(Math.max(months, 1), 0).split(" ");
                 return (
@@ -156,12 +175,14 @@ export function RunwayNeedsData({ runway }: { runway: RunwayInfo }) {
         <h1 className="label-mono label-bracket">Runway</h1>
         <span className="label-mono">Needs data</span>
       </div>
-      <p className={`font-display mt-1 font-extrabold leading-[0.85] ${figureSize}`}>
+      <p
+        className={`font-display mt-1 font-extrabold leading-[0.85] ${figureSize}`}
+      >
         Not yet
       </p>
       <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--color-foreground-muted)]">
-        Log a few expenses and Tally will work out how long your savings last
-        at that rate. Your sustainable budget is{" "}
+        Log a few expenses and Tally will work out how long your savings last at
+        that rate. Your sustainable budget is{" "}
         <span className="font-display text-lg text-[var(--color-foreground)]">
           {formatCurrency(runway.monthly_budget_limit)}/mo
         </span>

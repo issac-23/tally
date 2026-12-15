@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  displayMonths,
   runwayStatus,
   runwayLabel,
   monthlyBudgetLimit,
@@ -112,11 +113,26 @@ describe("calculateRunway", () => {
     expect(r.monthly_budget_limit).toBe(4000); // 3000 + 12000/12
   });
 
-  it("treats a one-cent deficit as indefinite, not a million months", () => {
+  it("caps a one-cent deficit instead of reporting a million months", () => {
     const r = calculateRunway(10000, 3000, 3000.01);
-    expect(r.months_remaining).toBe(Infinity);
+    expect(r.months_remaining).toBe(600);
     expect(r.status).toBe("green");
-    expect(r.label).toBe("Indefinite");
+    expect(r.label).toBe("Over 50 years");
+  });
+
+  it("tells a capped deficit apart from a surplus", () => {
+    const surplus = calculateRunway(10000, 3000, 1000);
+    const capped = calculateRunway(10000, 3000, 3000.01);
+    expect(isFinite(surplus.months_remaining)).toBe(false);
+    expect(isFinite(capped.months_remaining)).toBe(true);
+    expect(capped.label).not.toBe(surplus.label);
+  });
+
+  it("agrees between label and displayed months in the 0.95-0.99 band", () => {
+    const r = calculateRunway(960, 0, 1000); // 0.96 months
+    expect(displayMonths(r.months_remaining)).toBe(1);
+    expect(r.label).toBe("~1 month left");
+    expect(r.status).toBe("orange");
   });
 
   it("treats breakeven from summed floats as indefinite", () => {

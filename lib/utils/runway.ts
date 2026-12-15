@@ -18,7 +18,13 @@ export const RUNWAY_THRESHOLDS = {
  */
 const TARGET_RUNWAY_MONTHS = 12;
 
-const MAX_RUNWAY_MONTHS = 600;
+/** Past 50 years the figure means nothing; a deficit this slow is shown as "Over 50 years". */
+export const MAX_RUNWAY_MONTHS = 600;
+
+/** The one-decimal figure the label shows; status and days-vs-months follow it. */
+export function displayMonths(months: number): number {
+  return Math.round(months * 10) / 10;
+}
 
 /**
  * Determine the status color based on months remaining.
@@ -35,6 +41,7 @@ export function runwayStatus(monthsRemaining: number): RunwayStatus {
  */
 export function runwayLabel(monthsRemaining: number): string {
   if (!isFinite(monthsRemaining)) return "Indefinite";
+  if (monthsRemaining >= MAX_RUNWAY_MONTHS) return "Over 50 years";
   return `~${describeMonths(monthsRemaining, 0)} left`;
 }
 
@@ -47,7 +54,7 @@ export function runwayLabel(monthsRemaining: number): string {
  */
 export function monthlyBudgetLimit(
   savingsBalance: number,
-  monthlySalary: number
+  monthlySalary: number,
 ): number {
   return monthlySalary + savingsBalance / TARGET_RUNWAY_MONTHS;
 }
@@ -61,7 +68,7 @@ export function monthlyBudgetLimit(
 export function calculateRunway(
   savingsBalance: number,
   monthlySalary: number,
-  monthlyAvgSpend: number
+  monthlyAvgSpend: number,
 ): RunwayInfo {
   // Round to cents so float noise in a summed burn rate can't fake a deficit.
   const burnRate = -Math.round((monthlySalary - monthlyAvgSpend) * 100) / 100; // positive when overspending
@@ -73,10 +80,11 @@ export function calculateRunway(
         : 0
       : savingsBalance / burnRate;
 
-  // Past 50 years the number means nothing; match projectSavings (no depletion).
-  const months = monthsRemaining > MAX_RUNWAY_MONTHS ? Infinity : monthsRemaining;
-  // Status and label both go by the one-decimal figure the label shows.
-  const shown = Math.round(months * 10) / 10;
+  // A real deficit stays finite at the cap, so it never reads as a surplus.
+  const months = isFinite(monthsRemaining)
+    ? Math.min(monthsRemaining, MAX_RUNWAY_MONTHS)
+    : monthsRemaining;
+  const shown = displayMonths(months);
 
   return {
     months_remaining: months,
