@@ -13,7 +13,7 @@ import { addDays, dayKey } from "./calendar";
 import { labelFor, type RecurringRow } from "./commitments";
 import type { IncomeSource } from "./income";
 import { roundToCents } from "./limits";
-import { recurrenceOption, recurringSeries, seriesKey } from "./recurrence";
+import { recurrenceOption, recurringSeries, seriesKey, stoppedOn } from "./recurrence";
 
 export interface UpcomingItem {
   key: string;
@@ -125,7 +125,7 @@ export function upcomingRecurring(
       first,
       today,
       to,
-      (date) => !row.ends_on || date < row.ends_on,
+      (date) => !stoppedOn(row, date),
       intendedDay(row, rows)
     );
     for (const date of dates) {
