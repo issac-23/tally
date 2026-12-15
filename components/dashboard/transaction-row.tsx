@@ -88,7 +88,10 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
         >
           <Pencil size={16} aria-hidden />
         </Link>
-        <DeleteTransactionButton id={t.id} />
+        <DeleteTransactionButton
+          id={t.id}
+          label={primary === "—" ? undefined : `${primary} expense`}
+        />
       </div>
     </div>
   );

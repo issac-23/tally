@@ -2,14 +2,19 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { deleteTransaction } from "@/app/(dashboard)/transactions/actions";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
 
 interface DeleteTransactionButtonProps {
   id: string;
+  /** What the row is called, so the button has a name of its own. */
+  label?: string;
 }
 
 const CONFIRM_TIMEOUT_MS = 3000;
 
-export function DeleteTransactionButton({ id }: DeleteTransactionButtonProps) {
+export function DeleteTransactionButton({ id, label }: DeleteTransactionButtonProps) {
+  const name = label ?? "expense";
+  const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [isPending, startTransition] = useTransition();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -31,10 +36,26 @@ export function DeleteTransactionButton({ id }: DeleteTransactionButtonProps) {
       return;
     }
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setError(null);
     startTransition(async () => {
-      await deleteTransaction(id);
+      try {
+        const result = await deleteTransaction(id);
+        if (result?.error) {
+          setError(result.error);
+          setConfirming(false);
+        }
+      } catch {
+        setError(GENERIC_ERROR);
+        setConfirming(false);
+      }
     });
   }
+
+  const alert = error && (
+    <span role="alert" className="max-w-32 text-xs font-medium text-[var(--color-status-red)]">
+      {error}
+    </span>
+  );
 
   if (confirming || isPending) {
     return (
@@ -42,7 +63,7 @@ export function DeleteTransactionButton({ id }: DeleteTransactionButtonProps) {
         type="button"
         onClick={handleClick}
         disabled={isPending}
-        aria-label="Confirm delete"
+        aria-label={isPending ? `Deleting ${name}` : `Tap to confirm deleting ${name}`}
         className="touch-target shrink-0 px-2.5 py-1.5 -mr-2 rounded text-xs font-medium bg-[var(--color-status-red-bg)] text-[var(--color-status-red)] hover:bg-[var(--color-status-red)] hover:text-[var(--color-background)] transition-colors disabled:opacity-60"
       >
         {/* transitions.dev text-states-swap: the label moves from the ask to
@@ -54,14 +75,17 @@ export function DeleteTransactionButton({ id }: DeleteTransactionButtonProps) {
   }
 
   return (
+    <>
+    {alert}
     <button
       type="button"
       onClick={handleClick}
-      aria-label="Delete transaction"
+      aria-label={`Delete ${name}`}
       className="touch-target inline-flex shrink-0 items-center justify-center p-2 -mr-2 rounded text-[var(--color-foreground-muted)] hover:text-[var(--color-status-red)] hover:bg-[var(--color-status-red-bg)] transition-colors"
     >
       <TrashIcon />
     </button>
+    </>
   );
 }
 

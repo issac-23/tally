@@ -13,6 +13,7 @@ import {
 } from "@/lib/utils/income";
 import { formatDayKey } from "@/lib/utils/calendar";
 import { formatCurrency } from "@/lib/utils/format";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { MAX_INCOME_NAME_LENGTH } from "@/lib/utils/limits";
 import { recurrenceLabel } from "@/lib/utils/recurrence";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
@@ -84,6 +85,7 @@ export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
 
 function SourceRow({ source }: { source: IncomeSource }) {
   const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const monthly = sourceMonthlyAmount(source);
   const cadence = recurrenceLabel(source.recurrence).toLowerCase();
 
@@ -97,6 +99,11 @@ function SourceRow({ source }: { source: IncomeSource }) {
           {formatCurrency(Number(source.amount))} {cadence}
           {windowLabel(source)}
         </p>
+        {error && (
+          <p role="alert" className="text-xs font-medium text-[var(--color-status-red)]">
+            {error}
+          </p>
+        )}
       </div>
 
       <p className="shrink-0 text-right font-mono text-sm font-semibold tabular-nums text-[var(--color-foreground)]">
@@ -109,7 +116,13 @@ function SourceRow({ source }: { source: IncomeSource }) {
         disabled={isPending}
         onClick={() =>
           startTransition(async () => {
-            await deleteIncomeSource(source.id);
+            setError(null);
+            try {
+              const result = await deleteIncomeSource(source.id);
+              if (result?.error) setError(result.error);
+            } catch {
+              setError(GENERIC_ERROR);
+            }
           })
         }
         aria-label={`Remove ${source.name}`}

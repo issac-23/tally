@@ -14,7 +14,12 @@ const steps = [
   ["03", "Try another pace", "Drag the pen to a different monthly spend and watch the line move. Nothing is saved."],
 ] as const;
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
+  const { error } = await searchParams;
   // Only a real session skips the landing page. A demo visitor who comes
   // back here is leaving the demo, and should see the way in again.
   const session = await resolveSession();
@@ -39,6 +44,15 @@ export default async function Home() {
         <header className="flex h-14 items-center">
           <Logo size="md" withWordmark />
         </header>
+
+        {error === "auth_failed" && (
+          <p
+            role="alert"
+            className="mt-2 border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1.5 text-sm font-medium text-[var(--color-status-red)]"
+          >
+            Sign-in didn&apos;t work. Try again.
+          </p>
+        )}
 
         <section className="t-reveal pt-6 sm:pt-12" style={{ "--i": 0 } as CSSProperties}>
           <p className="label-mono label-bracket">The question</p>

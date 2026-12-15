@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { updateProfile } from "./actions";
 import { SuccessCheck } from "@/components/ui/success-check";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
 
 const SAVED_BADGE_TIMEOUT_MS = 2500;
@@ -33,7 +34,12 @@ export function SettingsForm({ initialSavings }: SettingsFormProps) {
     setError(null);
     setSubmitting(true);
 
-    const result = await updateProfile(Number(savings));
+    let result: { error?: string };
+    try {
+      result = await updateProfile(Number(savings));
+    } catch {
+      result = { error: GENERIC_ERROR };
+    }
 
     if (result.error) {
       setError(result.error);
@@ -73,7 +79,7 @@ export function SettingsForm({ initialSavings }: SettingsFormProps) {
         </div>
 
         {error && (
-          <p className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>
+          <p role="alert" className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>
         )}
       </div>
     </form>
@@ -87,9 +93,10 @@ interface FieldProps {
 }
 
 function Field({ label, value, onChange }: FieldProps) {
+  const id = useId();
   return (
     <div className="space-y-1.5">
-      <label className="label-mono block">
+      <label htmlFor={id} className="label-mono block">
         {label}
       </label>
       <div className="relative">
@@ -97,6 +104,7 @@ function Field({ label, value, onChange }: FieldProps) {
           $
         </span>
         <input
+          id={id}
           type="number"
           inputMode="decimal"
           step="0.01"
