@@ -144,6 +144,30 @@ describe("transactions", () => {
     expect(data.transactions[0].ends_on).toBeNull();
   });
 
+  // transactions_ends_on_check: ends_on is null, or the row recurs and ends_on >= date.
+  it("refuses an edit that moves the date past ends_on, as the CHECK would", async () => {
+    const { store, data } = setup();
+    await store.transactions.add(ME, expense({ date: "2026-03-01", recurrence: "monthly" }));
+    const id = data.transactions[0].id;
+    expect((await store.transactions.setEndsOn(ME, id, "2026-04-01")).ok).toBe(true);
+    const moved = await store.transactions.update(ME, id, expense({ date: "2026-05-01", recurrence: "monthly" }));
+    expect(!moved.ok && moved.error.kind).toBe("failed");
+    expect(JSON.stringify(moved)).toContain("transactions_ends_on_check");
+    expect(data.transactions[0]).toMatchObject({ date: "2026-03-01", ends_on: "2026-04-01" });
+    // Becoming a one-off clears the end, so that edit is fine.
+    expect(await store.transactions.update(ME, id, expense({ date: "2026-05-01" }))).toEqual({ ok: true, value: true });
+    expect(data.transactions[0].ends_on).toBeNull();
+  });
+
+  it("refuses an end date on a one-off, as the CHECK would", async () => {
+    const { store, data } = setup();
+    await store.transactions.add(ME, expense({ date: "2026-03-01" }));
+    const ended = await store.transactions.setEndsOn(ME, data.transactions[0].id, "2026-04-01");
+    expect(!ended.ok && ended.error.kind).toBe("failed");
+    expect(JSON.stringify(ended)).toContain("transactions_ends_on_check");
+    expect(data.transactions[0].ends_on ?? null).toBeNull();
+  });
+
   it("enforces the CHECK constraints as a failure, not a user message", async () => {
     const { store } = setup();
     for (const bad of [
@@ -204,6 +228,18 @@ describe("transactions", () => {
       });
       expect(data.transactions).toHaveLength(MAX_TRANSACTIONS - 1);
       expect((await store.transactions.addMany(ME, [expense()])).ok).toBe(true);
+    });
+
+    it("gives one batch one created_at, like now() in one statement, and breaks the tie by id", async () => {
+      const { store, data } = setup();
+      // Enough rows that the id sequence crosses a digit boundary (9 -> 10).
+      const rows = Array.from({ length: 12 }, (_, i) => expense({ merchant: `m${i}` }));
+      expect((await store.transactions.addMany(ME, rows)).ok).toBe(true);
+      expect(new Set(data.transactions.map((t) => t.created_at)).size).toBe(1);
+      const all = await store.transactions.listAll();
+      const ids = all.ok ? all.value.map((t) => t.id) : [];
+      expect(ids).toEqual([...ids].sort().reverse());
+      expect(all.ok && all.value.map((t) => t.merchant)).toEqual(rows.map((r) => r.merchant).reverse());
     });
 
     it("saves nothing on a fault or for another user", async () => {

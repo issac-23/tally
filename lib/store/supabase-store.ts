@@ -332,6 +332,7 @@ export function createSupabaseStore(client: SupabaseClient): Store {
             .select(TRANSACTION_COLUMNS)
             .order("date", { ascending: false })
             .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
             .limit(count),
           toTransaction
         );
