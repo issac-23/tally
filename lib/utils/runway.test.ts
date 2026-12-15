@@ -160,3 +160,40 @@ describe("calculateRunway", () => {
     expect(calculateRunway(940, 0, 1000).status).toBe("red");
   });
 });
+
+describe("calculateRunway with an income schedule", () => {
+  it("runs out when income stops, instead of reading this month alone", () => {
+    const r = calculateRunway(5000, [3000, ...Array(24).fill(0)], 2500);
+    expect(r.months_remaining).toBeCloseTo(3.2, 1);
+    expect(r.status).toBe("yellow");
+  });
+
+  it("is indefinite while the whole schedule covers spending", () => {
+    expect(calculateRunway(5000, Array(25).fill(3000), 2500).months_remaining).toBe(Infinity);
+  });
+
+  it("keeps draining past the window at the last entry's rate", () => {
+    const r = calculateRunway(1_000_000, Array(25).fill(0), 1000);
+    expect(r.months_remaining).toBeCloseTo(600, 0);
+  });
+
+  it("budgets from the mean of the first 12 months", () => {
+    const r = calculateRunway(12000, [1200, ...Array(24).fill(0)], 500);
+    expect(r.monthly_budget_limit).toBe(100 + 1000);
+  });
+
+  it("sees a later deficit when savings are zero", () => {
+    const r = calculateRunway(0, [3000, ...Array(24).fill(0)], 2500);
+    expect(r.months_remaining).toBeCloseTo(1.2, 1);
+  });
+
+  it("holds a short schedule's last entry when budgeting", () => {
+    expect(calculateRunway(12000, [3000, 0], 500).monthly_budget_limit).toBe(250 + 1000);
+  });
+
+  it("treats an empty schedule as zero income", () => {
+    const r = calculateRunway(5000, [], 1000);
+    expect(r.months_remaining).toBeCloseTo(5, 5);
+    expect(r.monthly_budget_limit).toBeCloseTo(5000 / 12, 5);
+  });
+});

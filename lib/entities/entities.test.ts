@@ -203,15 +203,18 @@ describe("category writes", () => {
     ]);
   });
 
-  it("explains a duplicate name, but only an exact one", async () => {
+  it("explains a duplicate name, ignoring case", async () => {
     const store = fixture("empty");
     await createCategory(store, USER_ID, "Pets", "#112233");
     expect(await createCategory(store, USER_ID, "Pets", "#112233")).toEqual({
       ok: false,
       error: "You already have a category with that name.",
     });
-    // Postgres' unique index doesn't fold case, so neither does the store.
-    expect((await createCategory(store, USER_ID, "pets", "#112233")).ok).toBe(true);
+    // Migration 014 makes the unique index case-insensitive, and the store follows it.
+    expect(await createCategory(store, USER_ID, "pets", "#112233")).toEqual({
+      ok: false,
+      error: "You already have a category with that name.",
+    });
   });
 
   it("rejects a name a built-in category already uses, ignoring case and padding", async () => {

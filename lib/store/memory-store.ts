@@ -413,8 +413,12 @@ export function createMemoryStore(options: MemoryOptions): Store {
           }
           // categories_name_length is a looser backstop than the app's 32.
           if (textLength(fields.name) > 50) return violates("categories_name_length");
-          // unique (user_id, name), compared exactly like Postgres does.
-          if (data.categories.some((c) => c.user_id === userId && c.name === fields.name)) {
+          // unique (user_id, lower(name)), migration 014.
+          if (
+            data.categories.some(
+              (c) => c.user_id === userId && c.name.toLowerCase() === fields.name.toLowerCase()
+            )
+          ) {
             return storeFailed({ kind: "duplicate" });
           }
           data.categories.push({

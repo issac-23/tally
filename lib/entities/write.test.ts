@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
-import { failStore } from "./write";
+import { failStore, logStoreError } from "./write";
 
 const failure = { kind: "failed", cause: new Error("check constraint") } as const;
 
@@ -34,6 +34,15 @@ describe("failStore", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(failStore("act", { kind: "duplicate" })).toEqual({ ok: false, error: GENERIC_ERROR });
     expect(failStore("act", { kind: "row-limit" })).toEqual({ ok: false, error: GENERIC_ERROR });
+    spy.mockRestore();
+  });
+});
+
+describe("logStoreError", () => {
+  it("logs the cause of a failed store call and returns nothing", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(logStoreError("carry stop", failure)).toBeUndefined();
+    expect(spy).toHaveBeenCalledWith("carry stop failed:", failure.cause);
     spy.mockRestore();
   });
 });

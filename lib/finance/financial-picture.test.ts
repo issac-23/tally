@@ -3,6 +3,7 @@ import { createFixtureStore, resetFixtureStores } from "@/lib/dev/fixtures";
 import { createMemoryStore } from "@/lib/store/memory-store";
 import type { Store } from "@/lib/store/types";
 import { loadFinancialPicture, type FinancialPicture } from "./financial-picture";
+import { projectSavings } from "@/lib/utils/projection";
 import { USER as USER_ID } from "@/lib/test-support";
 
 async function load(scenario: string, now?: Date) {
@@ -99,6 +100,48 @@ describe("loadFinancialPicture", () => {
     const picture = await ready("contractending");
     expect(picture.incomeSchedule[0]).toBe(4400);
     expect(picture.incomeSchedule[12]).toBe(1800);
+  });
+
+  it("agrees with the chart that savings run out when income ends this month", async () => {
+    const now = new Date("2026-03-10T12:00:00Z");
+    const store = createMemoryStore({
+      viewerId: USER_ID,
+      data: {
+        profile: { id: USER_ID, savings_balance: 5000, onboarded: true },
+        categories: [],
+        transactions: [
+          {
+            id: "t1",
+            user_id: USER_ID,
+            amount: 2500,
+            description: "Rent",
+            merchant: null,
+            category_id: null,
+            date: "2026-03-05",
+            recurrence: "monthly",
+            created_at: "2026-03-05T12:00:00.000Z",
+          },
+        ],
+        incomeSources: [
+          {
+            id: "i1",
+            user_id: USER_ID,
+            name: "Contract",
+            amount: 3000,
+            recurrence: "monthly",
+            starts_on: null,
+            ends_on: "2026-03-31",
+            created_at: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+    const result = await loadFinancialPicture(store, USER_ID, now);
+    if (result.status !== "ready") throw new Error(`expected ready, got ${result.status}`);
+    const { picture } = result;
+    const { depletionMonth } = projectSavings(picture.savings, picture.incomeSchedule, picture.burnRate);
+    expect(depletionMonth).not.toBeNull();
+    expect(picture.runway.months_remaining).toBeCloseTo(depletionMonth!, 5);
   });
 });
 
