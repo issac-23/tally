@@ -168,12 +168,14 @@ export async function importTransactions(
   const { toAdd, duplicates, rejected } = planned;
 
   let added = 0;
+  let carryFailed = false;
   const stop = (line: number, error: string): ImportResult => ({
     ok: false,
     added,
     duplicates,
     rejected,
     stoppedAt: line,
+    ...(carryFailed && { carryFailed }),
     // Nothing written means nothing to explain beyond the reason.
     error:
       added === 0
@@ -206,7 +208,6 @@ export async function importTransactions(
     if (t.ends_on && seriesHead(series, t)?.id === t.id) stops.set(seriesKey(t), t);
   }
 
-  let carryFailed = false;
   for (let i = 0; i < toAdd.length; i += IMPORT_CHUNK_SIZE) {
     const chunk = toAdd.slice(i, i + IMPORT_CHUNK_SIZE);
     const result = await store.transactions.addMany(userId, chunk.map(fieldsOf));

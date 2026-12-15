@@ -176,6 +176,8 @@ function Body({
         ) : (
           <p role="alert" className="text-sm text-[var(--color-danger,#b91c1c)]">
             {result.error}
+            {result.carryFailed &&
+              " A repeating charge that was stopped may need its stop checked."}
           </p>
         )}
         <div className={footer}>

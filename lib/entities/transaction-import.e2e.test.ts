@@ -445,6 +445,28 @@ describe("a large import", () => {
     expect(await all(target)).toHaveLength(3);
   });
 
+  it("still flags a failed carry when a later chunk fails", async () => {
+    const target = store(TARGET_CATEGORIES, gymStopped());
+    const file = csv(
+      ...Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => `2024-03-01,${(i + 1).toFixed(2)},Housing,Gym,,monthly`)
+    );
+    const { store: counting } = counted(target, { addMany: (call) => call === 2 });
+    let writes = 0;
+    const flaky: Store = {
+      ...counting,
+      transactions: {
+        ...counting.transactions,
+        setEndsOn: (...args) => (writes++ === 0 ? Promise.resolve(failed) : counting.transactions.setEndsOn(...args)),
+      },
+    };
+
+    expect(await importTransactions(flaky, USER, file)).toMatchObject({
+      ok: false,
+      added: IMPORT_CHUNK_SIZE,
+      carryFailed: true,
+    });
+  });
+
   it("carries the stop for the chunks that went in when a later chunk fails", async () => {
     const target = store(TARGET_CATEGORIES, [
       { ...row({ date: "2018-12-01", amount: 9, category_id: "home", merchant: "Gym", recurrence: "monthly" }), ends_on: "2025-01-01" },
