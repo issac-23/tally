@@ -14,7 +14,7 @@ import {
   validateTransactionInput,
   type TransactionInput,
 } from "@/lib/utils/transaction-input";
-import { stored, type StoreResult } from "@/lib/store/types";
+import { stored, type StoreResult, type TransactionRecord } from "@/lib/store/types";
 import { logAndFail } from "@/lib/utils/errors";
 import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { seriesHead, seriesRetag, seriesWrites, type EndsOnWrite, type SeriesChange } from "./series";
@@ -175,6 +175,33 @@ async function applySeriesChange(store: Store, userId: string, change: SeriesCha
   const series = await store.transactions.listRecurring();
   if (!series.ok) return series;
   return applyEnds(store, userId, seriesWrites(series.value, change));
+}
+
+/**
+ * Rows were just added in one go to the stopped series each of `was` stood
+ * for: carry every stop onto its series' new head, reading the rows once.
+ * Returns the row holding each stop afterwards. The rows themselves saved, so
+ * a failure here is logged rather than reported.
+ */
+export async function carryStops(
+  store: Store,
+  userId: string,
+  was: TransactionRecord[]
+): Promise<TransactionRecord[]> {
+  const series = await store.transactions.listRecurring();
+  if (!series.ok) {
+    logIfFailed("carryStops", series);
+    return was;
+  }
+  const holders: TransactionRecord[] = [];
+  for (const row of was) {
+    const writes = seriesWrites(series.value, { kind: "create", was: row });
+    const done = await applyEnds(store, userId, writes);
+    logIfFailed("carryStops", done);
+    const to = done.ok && done.value && writes.length ? series.value.find((t) => t.id === writes[0].id) : undefined;
+    holders.push(to ? { ...to, ends_on: writes[0].day } : row);
+  }
+  return holders;
 }
 
 /**
