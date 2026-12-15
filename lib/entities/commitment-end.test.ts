@@ -503,6 +503,22 @@ describe("editing the date of a stopped row", () => {
     expect(await monthly(store, "2026-11-27")).toBe(15);
   });
 
+  it("carries the other series' stop when the resumed row joins it", async () => {
+    const { store, data } = seed();
+    data.transactions.push({
+      ...data.transactions[0],
+      id: "h1",
+      merchant: "Hulu",
+      date: "2026-10-05",
+      ends_on: "2026-12-01",
+    });
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "t3", { ...fields("Hulu"), date: "2026-11-20" });
+    expect(result.ok).toBe(true);
+    expect(data.transactions.find((t) => t.id === "t3")).toMatchObject({ ends_on: "2026-12-01" });
+    expect(data.transactions.find((t) => t.id === "h1")).toMatchObject({ ends_on: null });
+  });
+
   it("keeps the stop when the date stays on or before it", async () => {
     const { store, data } = seed();
     await stopRecurring(store, USER, "t3", STOP);
