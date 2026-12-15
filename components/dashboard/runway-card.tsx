@@ -4,6 +4,7 @@ import type { RunwayInfo, RunwayStatus } from "@/types";
 import { formatCurrency } from "@/lib/utils/format";
 import { describeMonths } from "@/lib/utils/calendar";
 import { RUNWAY_THRESHOLDS } from "@/lib/utils/runway";
+import { RollingNumber } from "@/components/ui/rolling-number";
 
 /**
  * The runway status is the one thing this product exists to tell you, so the
@@ -63,11 +64,6 @@ export function RunwayFigure({
 }) {
   const styles = statusStyles[runway.status];
   const finite = isFinite(runway.months_remaining);
-  // "8.4 months" -> "8.4" set large with "months" beside it.
-  const [amount, unit] = finite
-    ? describeMonths(runway.months_remaining, 0).split(" ")
-    : ["Indefinite", ""];
-
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -91,13 +87,29 @@ export function RunwayFigure({
         className="font-display mt-1 font-extrabold leading-[0.85] tracking-[-0.01em]"
         style={{ color: styles.alarm ? styles.fg : "var(--color-foreground)" }}
       >
-        <span key={amount} className={`t-fade-in ${figureSize}`}>
-          {finite && "~"}
-          {amount}
-        </span>
-        {unit && (
-          <span className="ml-2 text-[clamp(28px,8vw,52px)] font-semibold">
-            {unit}
+        {/* Keyed on finite or not, so only the switch to or from
+            "Indefinite" crossfades; within a finite runway the number rolls. */}
+        {finite ? (
+          <span key="months" className="t-fade-in">
+            <RollingNumber
+              value={runway.months_remaining}
+              format={(months) => {
+                // "8.4 months" -> "8.4" set large with "months" beside it.
+                const [amount, unit] = describeMonths(months, 0).split(" ");
+                return (
+                  <>
+                    <span className={figureSize}>~{amount}</span>
+                    <span className="ml-2 text-[clamp(28px,8vw,52px)] font-semibold">
+                      {unit}
+                    </span>
+                  </>
+                );
+              }}
+            />
+          </span>
+        ) : (
+          <span key="indefinite" className={`t-fade-in ${figureSize}`}>
+            Indefinite
           </span>
         )}
       </p>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { RotateCcw, TrendingDown } from "lucide-react";
 import { RunwayProjection } from "@/components/charts/runway-projection";
 import { formatCurrency } from "@/lib/utils/format";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { calculateRunway } from "@/lib/utils/runway";
 import {
   projectSavings,
@@ -148,7 +149,14 @@ export function ProjectionExplorer({
         <RunwayFigure runway={runway} hypothetical={isExploring}>
           {isExploring ? (
             <p>
-              At {spendText}/mo instead of{" "}
+              At{" "}
+              <span className="tabular-nums">
+                <RollingNumber
+                  value={spend}
+                  format={(v) => formatCurrency(v, { showCents: false })}
+                />
+              </span>
+              /mo instead of{" "}
               {formatCurrency(monthlyAvgSpend, { showCents: false })}/mo
               <DeltaText delta={delta} spendDiff={spendDiff} />. Nothing is
               saved.
