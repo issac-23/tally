@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { resolveSession, viewerTimeZone } from "@/lib/session";
+import { requireSession, viewerTimeZone } from "@/lib/session";
 import { orThrow } from "@/lib/store/types";
 import { monthlyIncome } from "@/lib/utils/income";
 import { SettingsForm } from "./settings-form";
@@ -8,10 +7,7 @@ import { CategoryForm } from "./category-form";
 import { IncomeSources } from "./income-sources";
 
 export default async function SettingsPage() {
-  const session = await resolveSession();
-  if (session.kind === "anonymous") {
-    redirect("/");
-  }
+  const session = await requireSession();
   const { user, store } = session;
 
   const [profileResult, incomeResult, categoryResult, visibleResult, budgetResult] =

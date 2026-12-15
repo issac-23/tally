@@ -1,16 +1,12 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Inbox } from "lucide-react";
-import { resolveSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 import { orThrow } from "@/lib/store/types";
 import { TransactionBrowser } from "@/components/dashboard/transaction-browser";
 import { EmptyPanel } from "@/components/ui/empty-panel";
 
 export default async function TransactionsPage() {
-  const session = await resolveSession();
-  if (session.kind === "anonymous") {
-    redirect("/");
-  }
+  const session = await requireSession();
   const { store } = session;
 
   // A failed read goes to the error boundary rather than showing an empty

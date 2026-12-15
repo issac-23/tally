@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { resolveSession, viewerTimeZone } from "@/lib/session";
+import { notFound } from "next/navigation";
+import { requireSession, viewerTimeZone } from "@/lib/session";
 import { today as todayIn } from "@/lib/utils/calendar";
 import { recurrenceOption, stoppedOn } from "@/lib/utils/recurrence";
 import { seriesHead } from "@/lib/entities/series";
@@ -15,10 +15,7 @@ export default async function EditTransactionPage({
 }) {
   const { id } = await params;
 
-  const session = await resolveSession();
-  if (session.kind === "anonymous") {
-    redirect("/");
-  }
+  const session = await requireSession();
   const { user, store } = session;
 
   // Both reads are independent, so pay for one round trip rather than two.
