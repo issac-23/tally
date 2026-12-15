@@ -239,7 +239,7 @@ export function RunwayProjection({
             )}
             {/* The trace inks in from the Today line once, when the chart
                 first mounts. A clip, not a dash offset, so the dashes show
-                while it draws. Later re-renders (pen, range, theme) keep the
+                while it draws. Later re-renders (pen, range) keep the
                 same element and don't replay it. */}
             <g className="t-trace-draw">
             <path
