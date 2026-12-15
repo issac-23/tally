@@ -4,7 +4,7 @@ import {
   filterTransactions,
 } from "./transaction-filter";
 
-const FOOD = { id: "cat-food", name: "Food & Drink" };
+const FOOD = { id: "cat-food", name: "Food" };
 const SHOPPING = { id: "cat-shopping", name: "Shopping" };
 const GROCERIES = { id: "cat-groceries", name: "Groceries" };
 
@@ -35,7 +35,7 @@ describe("filterTransactions", () => {
   });
 
   it("matches across every searched field at once", () => {
-    // "foo" is in the Whole Foods merchant and in the Food & Drink category.
+    // "foo" is in the Whole Foods merchant and in the Food category.
     expect(ids(filterTransactions(ROWS, { ...EMPTY_FILTER, query: "foo" }))).toEqual(["1", "4"]);
   });
 

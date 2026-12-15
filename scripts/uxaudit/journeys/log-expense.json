@@ -10,7 +10,7 @@
     { "action": "wait", "ms": 1000 },
     { "action": "screenshot", "name": "add-expense-form" },
     { "action": "type", "selector": "input#amount", "text": "18.40" },
-    { "action": "select", "selector": "select#category", "label": "Food & Drink" },
+    { "action": "select", "selector": "select#category", "label": "Food" },
     { "action": "type", "selector": "input#merchant", "text": "Blue Bottle" },
     { "action": "wait", "ms": 500 },
     { "action": "screenshot", "name": "form-filled-with-category" },

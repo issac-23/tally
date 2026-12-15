@@ -45,7 +45,7 @@ Only checks whose result changed, plus every check that is not a pass now. Every
 | journey | problem | fix (in `scripts/uxaudit/`) |
 |---|---|---|
 | import-csv | plugin has no file-pick action, script stopped at the click | own runner adds `upload`; `sample-import.csv` has 3 valid rows and 1 bad category |
-| log-expense | no category chosen, submit stayed disabled | runner adds `select`; picks Food & Drink |
+| log-expense | no category chosen, submit stayed disabled | runner adds `select`; picks Food |
 | update-settings | typed values but never changed one | sets savings to 15000 and a budget to 450, then saves |
 | stop-recurring | amount typed but never saved or stopped | opens a recurring row and clicks Stop repeating |
 | landing-to-demo, first-time | not a cold start | see below |

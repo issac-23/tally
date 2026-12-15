@@ -78,6 +78,7 @@ export const SCENARIOS: readonly Scenario[] = [
   "signedout", // no session — lands on the landing page
 ] as const;
 
+import { mulberry32, presetRows } from "@/lib/store/presets";
 import {
   createMemoryStore,
   type CategoryRow,
@@ -90,17 +91,6 @@ const USER_ID = "00000000-0000-4000-8000-000000000001";
 
 // ---------------------------------------------------------------- seed data
 
-/** Deterministic PRNG, so a reload shows the same numbers. */
-function mulberry32(seed: number) {
-  return function () {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function isoDaysAgo(days: number): string {
   const d = new Date();
   d.setHours(12, 0, 0, 0);
@@ -110,20 +100,8 @@ function isoDaysAgo(days: number): string {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-/** Mirrors the preset rows seeded by migration 002. */
-const PRESETS: ReadonlyArray<Omit<CategoryRow, "created_at" | "user_id">> = [
-  { id: "cat-food", name: "Food & Drink", color: "#82603F", icon: "utensils", is_preset: true },
-  { id: "cat-groceries", name: "Groceries", color: "#2F7E8A", icon: "shopping-cart", is_preset: true },
-  { id: "cat-housing", name: "Housing", color: "#327A9C", icon: "home", is_preset: true },
-  { id: "cat-transport", name: "Transport", color: "#5E6B78", icon: "car", is_preset: true },
-  { id: "cat-fun", name: "Entertainment", color: "#98467F", icon: "tv", is_preset: true },
-  { id: "cat-shopping", name: "Shopping", color: "#B8566F", icon: "shopping-bag", is_preset: true },
-  { id: "cat-health", name: "Health", color: "#7A58B0", icon: "heart", is_preset: true },
-  { id: "cat-utilities", name: "Utilities", color: "#6F7780", icon: "zap", is_preset: true },
-];
-
 function presetCategories(): CategoryRow[] {
-  return PRESETS.map((p) => ({ ...p, user_id: null, created_at: isoDaysAgo(120) }));
+  return presetRows("cat", isoDaysAgo(120));
 }
 
 const MERCHANTS: Record<string, ReadonlyArray<readonly [string, number, number]>> = {
@@ -133,7 +111,7 @@ const MERCHANTS: Record<string, ReadonlyArray<readonly [string, number, number]>
   "cat-fun": [["AMC Theatres", 16, 34]],
   "cat-shopping": [["Amazon", 14, 130], ["Uniqlo", 30, 95]],
   "cat-health": [["CVS Pharmacy", 8, 45]],
-  "cat-utilities": [["Eversource", 60, 130]],
+  "cat-bills": [["Eversource", 60, 130]],
 };
 
 let sequence = 0;
@@ -238,7 +216,7 @@ function buildStore(scenario: Scenario): MemoryData {
       for (let m = 0; m < 6; m++) {
         rows.push(makeTransaction(m * 30 + 2, 1850, "Greystar Rent", "cat-housing", "monthly", "Rent"));
       }
-      rows.push(makeTransaction(240, 1200, "Geico", "cat-utilities", "yearly", "Car insurance"));
+      rows.push(makeTransaction(240, 1200, "Geico", "cat-bills", "yearly", "Car insurance"));
       rows.push(makeTransaction(4, 15.99, "Netflix", "cat-fun", "monthly"));
       rows.push(makeTransaction(3, 62, "MBTA", "cat-transport", "weekly", "Commuter pass"));
       rows.push(...oneOffHistory(11));
@@ -256,7 +234,7 @@ function buildStore(scenario: Scenario): MemoryData {
       const rows: TransactionRow[] = [
         makeTransaction(6, 2050, "Greystar Rent", "cat-housing", "monthly", "Rent"),
         makeTransaction(3, 62, "MBTA", "cat-transport", "weekly", "Commuter pass"),
-        makeTransaction(150, 1200, "Geico", "cat-utilities", "yearly", "Car insurance"),
+        makeTransaction(150, 1200, "Geico", "cat-bills", "yearly", "Car insurance"),
         makeTransaction(4, 89, "Blue Cross", "cat-health", "monthly", "Health plan"),
         makeTransaction(2, 15.99, "Netflix", "cat-fun", "monthly"),
         ...oneOffHistory(6),
@@ -321,7 +299,7 @@ function buildStore(scenario: Scenario): MemoryData {
     case "budgets": {
       const rows = oneOffHistory(42);
       rows.push(makeTransaction(0, 90, "Trader Joe's", "cat-groceries"));
-      rows.push(makeTransaction(0, 85, "Eversource", "cat-utilities"));
+      rows.push(makeTransaction(0, 85, "Eversource", "cat-bills"));
       rows.push(makeTransaction(0, 20, "Blue Bottle", "cat-food"));
       return {
         profile: { id: USER_ID, savings_balance: 18400, onboarded: true },
@@ -330,7 +308,7 @@ function buildStore(scenario: Scenario): MemoryData {
         transactions: rows,
         budgets: [
           ["cat-groceries", 60],
-          ["cat-utilities", 100],
+          ["cat-bills", 100],
           ["cat-food", 500],
           ["cat-housing", 2000],
         ].map(([category_id, amount], i) => ({

@@ -18,6 +18,7 @@
  */
 
 import { addDays, dayKey, monthKey, today } from "@/lib/utils/calendar";
+import { mulberry32, presetRows } from "@/lib/store/presets";
 import type {
   CategoryRow,
   IncomeSourceRow,
@@ -34,18 +35,6 @@ export const DEMO_USER_ID = "00000000-0000-4000-8000-00000000de40";
 
 /** How far back the generated spending reaches, in days. */
 const HISTORY_DAYS = 92;
-
-/** The preset categories, as migration 002 seeds them. */
-const PRESETS: ReadonlyArray<Omit<CategoryRow, "created_at" | "user_id">> = [
-  { id: "demo-cat-food", name: "Food & Drink", color: "#82603F", icon: "utensils", is_preset: true },
-  { id: "demo-cat-groceries", name: "Groceries", color: "#2F7E8A", icon: "shopping-cart", is_preset: true },
-  { id: "demo-cat-housing", name: "Housing", color: "#327A9C", icon: "home", is_preset: true },
-  { id: "demo-cat-transport", name: "Transport", color: "#5E6B78", icon: "car", is_preset: true },
-  { id: "demo-cat-fun", name: "Entertainment", color: "#98467F", icon: "tv", is_preset: true },
-  { id: "demo-cat-shopping", name: "Shopping", color: "#B8566F", icon: "shopping-bag", is_preset: true },
-  { id: "demo-cat-health", name: "Health", color: "#7A58B0", icon: "heart", is_preset: true },
-  { id: "demo-cat-utilities", name: "Utilities", color: "#6F7780", icon: "zap", is_preset: true },
-];
 
 const BOOKS = "demo-cat-books";
 const PETS = "demo-cat-pets";
@@ -80,17 +69,6 @@ const ONE_OFF_MERCHANTS: Record<string, ReadonlyArray<readonly [string, number, 
   [PETS]: [["Paws & Whiskers Supply", 14, 58]],
 };
 
-/** Deterministic, so the demo looks the same on every visit. */
-function mulberry32(seed: number): () => number {
-  return function () {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** The last day of the month `months` months after the one containing `now`. */
 function monthEnd(now: Date, months: number, timeZone?: string): string {
   // The zone picks which month `now` is in; day 0 of the month after is the
@@ -111,7 +89,7 @@ export function buildDemoData(
   const at = (daysBack: number) => addDays(todayKey, -daysBack);
 
   const categories: CategoryRow[] = [
-    ...PRESETS.map((p) => ({ ...p, user_id: null, created_at: `${at(200)}T09:00:00.000Z` })),
+    ...presetRows("demo-cat", `${at(200)}T09:00:00.000Z`),
     {
       id: BOOKS,
       user_id: DEMO_USER_ID,
@@ -151,8 +129,9 @@ export function buildDemoData(
       category_id: categoryId,
       date: at(daysBack),
       recurrence,
-      // The sequence keeps two rows on one day in a stable order.
-      created_at: `${at(daysBack)}T10:${String(n % 60).padStart(2, "0")}:00.000Z`,
+      // The sequence keeps two rows on one day in a stable order: minutes and
+      // seconds count it in base 60, good for 3600 rows.
+      created_at: `${at(daysBack)}T10:${String(Math.floor(n / 60) % 60).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}.000Z`,
     };
   }
 
@@ -166,12 +145,12 @@ export function buildDemoData(
     transactions.push(expense(back, 1650, "Elmwood Apartments", "demo-cat-housing", "monthly", "Rent"));
   }
   for (const back of [9, 39, 70]) {
-    transactions.push(expense(back, 15.99, "Streamline Video", "demo-cat-fun", "monthly"));
+    transactions.push(expense(back, 15.99, "Streamline Video", "demo-cat-subscriptions", "monthly"));
   }
   transactions.push(expense(12, 42, "Ironpeak Gym", "demo-cat-health", "monthly", "Membership"));
-  transactions.push(expense(17, 45, "Ringtone Mobile", "demo-cat-utilities", "monthly", "Phone plan"));
-  transactions.push(expense(21, 78.4, "Lumen Electric", "demo-cat-utilities", "monthly", "Electricity"));
-  transactions.push(expense(200, 960, "Shieldwell Insurance", "demo-cat-utilities", "yearly", "Car insurance"));
+  transactions.push(expense(17, 45, "Ringtone Mobile", "demo-cat-bills", "monthly", "Phone plan"));
+  transactions.push(expense(21, 78.4, "Lumen Electric", "demo-cat-bills", "monthly", "Electricity"));
+  transactions.push(expense(200, 960, "Shieldwell Insurance", "demo-cat-bills", "yearly", "Car insurance"));
 
   // Day-to-day spending, a day at a time, with some days off.
   const rand = mulberry32(2024);

@@ -78,7 +78,7 @@ const CATEGORIES = [
   category("housing", "Housing"),
   category("fitness", "Fitness"),
   category("insurance", "Insurance"),
-  category("utilities", "Utilities"),
+  category("utilities", "Bills"),
   category("entertainment", "Entertainment"),
   category("food", "Food"),
   category("shopping", "Shopping"),
@@ -200,7 +200,7 @@ const MAIN_ITEMS: [string, "charge" | "income", string, number, string | null][]
   ["2027-02-02", "income", "Rental income", 900, null],
   ["2027-02-04", "charge", "HelloFresh", 69.99, "Food"],
   ["2027-02-05", "charge", "Amazon", 14.99, "Shopping"],
-  ["2027-02-05", "charge", "City Water", 90.15, "Utilities"],
+  ["2027-02-05", "charge", "City Water", 90.15, "Bills"],
   ["2027-02-06", "charge", "Iron Gym", 45, "Fitness"],
   ["2027-02-10", "charge", "Amazon", 139, "Shopping"],
   ["2027-02-12", "charge", "Storage unit", 120, "Housing"],
@@ -211,12 +211,12 @@ const MAIN_ITEMS: [string, "charge" | "income", string, number, string | null][]
   ["2027-02-15", "income", "Acme retainer", 1500, null],
   ["2027-02-20", "charge", "Iron Gym", 45, "Fitness"],
   ["2027-02-22", "income", "New job", 5200, null],
-  ["2027-02-25", "charge", "Utilities", 75.5, "Utilities"],
+  ["2027-02-25", "charge", "Bills", 75.5, "Bills"],
   ["2027-02-26", "income", "Paycheck", 2450.5, null],
   ["2027-02-27", "charge", "Iron Gym", 45, "Fitness"],
   ["2027-02-28", "charge", "Allstate", 1200, "Insurance"],
   ["2027-02-28", "charge", "Landlord", 1850, "Housing"],
-  ["2027-02-28", "charge", "Verizon", 65, "Utilities"],
+  ["2027-02-28", "charge", "Verizon", 65, "Bills"],
 ];
 
 const MAIN_CSV = `date,kind,name,amount
@@ -236,7 +236,7 @@ const MAIN_CSV = `date,kind,name,amount
 2027-02-15,income,Acme retainer,1500.00
 2027-02-20,charge,Iron Gym,45.00
 2027-02-22,income,New job,5200.00
-2027-02-25,charge,Utilities,75.50
+2027-02-25,charge,Bills,75.50
 2027-02-26,income,Paycheck,2450.50
 2027-02-27,charge,Iron Gym,45.00
 2027-02-28,charge,Allstate,1200.00
