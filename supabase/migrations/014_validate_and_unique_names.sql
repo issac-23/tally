@@ -87,8 +87,8 @@ begin
   end loop;
 
   -- 002's unique (user_id, name) is case sensitive, so "Food" and "food" both
-  -- insert. Presets (user_id null) are never equal to each other here, and
-  -- createCategory already refuses a custom name that matches a preset.
+  -- insert. Presets (user_id null) are left out, so a custom name that
+  -- matches a preset name is still allowed.
   if exists (
     select 1 from public.categories
     where user_id is not null

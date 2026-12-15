@@ -18,15 +18,23 @@
 
 -- ---------------------------------------------------------------- categories
 
-alter table public.categories drop constraint if exists categories_color_hex;
-alter table public.categories
-  add constraint categories_color_hex
-    check (color ~ '^#[0-9A-Fa-f]{6}$') not valid;
-
-alter table public.categories drop constraint if exists categories_icon_length;
-alter table public.categories
-  add constraint categories_icon_length
-    check (char_length(icon) <= 50) not valid;
+-- Added only when missing, so running this file again after 014 has validated
+-- them does not turn them back into not valid.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'categories_color_hex'
+                 and conrelid = 'public.categories'::regclass) then
+    alter table public.categories
+      add constraint categories_color_hex
+        check (color ~ '^#[0-9A-Fa-f]{6}$') not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'categories_icon_length'
+                 and conrelid = 'public.categories'::regclass) then
+    alter table public.categories
+      add constraint categories_icon_length
+        check (char_length(icon) <= 50) not valid;
+  end if;
+end $$;
 
 -- Presets stay readable, but only once signed in. Same name and same rule as
 -- 002, plus the role.
