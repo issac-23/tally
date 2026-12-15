@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
-/* Colour tokens are plain custom properties, not @theme ones, so the dark
-   set below can swap them at runtime. Every component reads them through
-   arbitrary values like bg-[var(--color-surface)]. */
+/* Light only. Components read these through arbitrary values like
+   bg-[var(--color-surface)]. */
 :root {
   color-scheme: light;
+  /* Thumb, then a clear track, so the paper grid shows behind the bar. */
+  scrollbar-color: var(--color-foreground-subtle) transparent;
 
   /* ---------- Surface: chart paper ---------- */
   --color-background: #E6ECE4;
@@ -49,76 +50,6 @@
   --color-chart-6: #3C5A7A;
   --color-chart-7: #A3ADB4;
   --color-chart-8: #6E5A84;
-}
-
-/* Dark: follows the system unless Light was picked, or is forced by Dark. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --color-background: #14181D;
-    --color-surface: #1D232A;
-    --color-surface-raised: #191E24;
-    --grid-fine: #1f262d;
-    --grid-major: #29323b;
-    --color-foreground: #ECE9E1;
-    --color-foreground-muted: #A9B0B6;
-    --color-foreground-subtle: #6C757E;
-    --color-border: rgb(236 233 225 / 0.13);
-    --color-border-strong: rgb(236 233 225 / 0.28);
-    --color-brand: #7FA2FF;
-    --color-brand-light: #9DB8FF;
-    --color-brand-subtle: #22304F;
-    --color-on-brand: #0E1420;
-    --color-status-green: #5CC98F;
-    --color-status-green-bg: #17291F;
-    --color-status-yellow: #E3B94A;
-    --color-status-yellow-bg: #2A2414;
-    --color-status-orange: #F0904F;
-    --color-status-orange-bg: #2E1F14;
-    --color-status-red: #FF7A6B;
-    --color-status-red-bg: #331A17;
-    --color-chart-1: #7FA2FF;
-    --color-chart-2: #ECE9E1;
-    --color-chart-3: #4D6FC4;
-    --color-chart-4: #8E9CA7;
-    --color-chart-5: #B8A27A;
-    --color-chart-6: #6F8FB0;
-    --color-chart-7: #5B646C;
-    --color-chart-8: #A48FC0;
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --color-background: #14181D;
-  --color-surface: #1D232A;
-  --color-surface-raised: #191E24;
-  --grid-fine: #1f262d;
-  --grid-major: #29323b;
-  --color-foreground: #ECE9E1;
-  --color-foreground-muted: #A9B0B6;
-  --color-foreground-subtle: #6C757E;
-  --color-border: rgb(236 233 225 / 0.13);
-  --color-border-strong: rgb(236 233 225 / 0.28);
-  --color-brand: #7FA2FF;
-  --color-brand-light: #9DB8FF;
-  --color-brand-subtle: #22304F;
-  --color-on-brand: #0E1420;
-  --color-status-green: #5CC98F;
-  --color-status-green-bg: #17291F;
-  --color-status-yellow: #E3B94A;
-  --color-status-yellow-bg: #2A2414;
-  --color-status-orange: #F0904F;
-  --color-status-orange-bg: #2E1F14;
-  --color-status-red: #FF7A6B;
-  --color-status-red-bg: #331A17;
-  --color-chart-1: #7FA2FF;
-  --color-chart-2: #ECE9E1;
-  --color-chart-3: #4D6FC4;
-  --color-chart-4: #8E9CA7;
-  --color-chart-5: #B8A27A;
-  --color-chart-6: #6F8FB0;
-  --color-chart-7: #5B646C;
-  --color-chart-8: #A48FC0;
 }
 
 @theme inline {
