@@ -92,7 +92,7 @@ export function ProjectionExplorer({
   // ghost line don't flicker on a rounding artefact.
   const isExploring = Math.abs(spend - monthlyAvgSpend) > step / 2;
 
-  const baseRunway = calculateRunway(savings, monthlyIncome, monthlyAvgSpend);
+  const baseRunway = calculateRunway(savings, incomeSchedule, monthlyAvgSpend);
   const baseProjection = projectSavings(
     savings,
     incomeSchedule,
@@ -101,7 +101,7 @@ export function ProjectionExplorer({
   );
 
   const runway = isExploring
-    ? calculateRunway(savings, monthlyIncome, spend)
+    ? calculateRunway(savings, incomeSchedule, spend)
     : baseRunway;
   const projection = isExploring
     ? projectSavings(savings, incomeSchedule, spend, view)
