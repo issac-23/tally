@@ -2,7 +2,7 @@ type LogoSize = "sm" | "md" | "lg";
 
 const sizePx: Record<LogoSize, number> = { sm: 20, md: 28, lg: 56 };
 
-/** Four ink strokes struck through by one pen trace: a tally, drawn on chart paper. */
+/** Four rising ink bars on a baseline, with one pen trace climbing through them. */
 export function LogoMark({ size = 24, className }: { size?: number; className?: string }) {
   return (
     <svg
@@ -10,14 +10,16 @@ export function LogoMark({ size = 24, className }: { size?: number; className?: 
       height={size}
       viewBox="0 0 32 32"
       fill="none"
-      stroke="var(--color-brand)"
       strokeWidth={3}
       strokeLinecap="butt"
       aria-hidden="true"
       className={className}
     >
-      <path d="M7 5v22M13 5v22M19 5v22M25 5v22" />
-      <path d="M2 23 30 9" strokeWidth={3.5} />
+      <g stroke="var(--color-foreground)">
+        <path d="M5 27h22" />
+        <path d="M8 27V19M14 27V14M20 27V9M26 27V4" strokeWidth={3.5} />
+      </g>
+      <path d="M4 21 28 6" stroke="var(--color-brand)" />
     </svg>
   );
 }
