@@ -1,5 +1,5 @@
 import { Inbox, Minus, TrendingDown, TrendingUp } from "lucide-react";
-import type { Slice, PeriodComparison } from "@/lib/utils/aggregation";
+import { sliceTotal, type Slice, type PeriodComparison } from "@/lib/utils/aggregation";
 import { formatCurrency } from "@/lib/utils/format";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { CategoryDonut } from "@/components/charts/category-donut";
@@ -26,12 +26,10 @@ export function SpendingBreakdown({
   emptyMessage = "No spending in the last 30 days yet.",
   maxItems,
 }: SpendingBreakdownProps) {
-  const total = slices.reduce((sum, s) => sum + s.amount, 0);
+  const total = sliceTotal(slices);
   const visible = maxItems ? slices.slice(0, maxItems) : slices;
   const hidden = slices.length - visible.length;
-  const hiddenAmount = slices
-    .slice(visible.length)
-    .reduce((sum, s) => sum + s.amount, 0);
+  const hiddenAmount = sliceTotal(slices.slice(visible.length));
 
   return (
     <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 sm:p-6">

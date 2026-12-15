@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   EMPTY_FILTER,
   filterTransactions,
+  sumAmounts,
 } from "./transaction-filter";
 
 const FOOD = { id: "cat-food", name: "Food" };
@@ -73,5 +74,12 @@ describe("filterTransactions", () => {
     expect(
       ids(filterTransactions(rows, { ...EMPTY_FILTER, recurringOnly: true }))
     ).toEqual(["1", "3"]);
+  });
+});
+
+describe("sumAmounts", () => {
+  it("adds numbers and numeric strings, and is 0 for no rows", () => {
+    expect(sumAmounts([{ amount: 1.5 }, { amount: "2.25" }])).toBe(3.75);
+    expect(sumAmounts([])).toBe(0);
   });
 });

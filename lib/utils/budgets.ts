@@ -26,6 +26,10 @@ export interface BudgetUsage {
   level: BudgetLevel;
 }
 
+/** A ratio as a whole percent; the bar clamps to 100, the status text does not. */
+export const budgetPercent = (ratio: number, clamp = false): number =>
+  clamp ? Math.min(100, Math.round(ratio * 100)) : Math.round(ratio * 100);
+
 const toCents = (amount: number) => Math.round(amount * 100);
 
 /**

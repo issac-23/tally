@@ -13,6 +13,7 @@ import { formatCurrency } from "@/lib/utils/format";
 import {
   EMPTY_FILTER,
   filterTransactions,
+  sumAmounts,
   type TransactionFilter,
 } from "@/lib/utils/transaction-filter";
 import { limitGroups, PAGE_SIZE } from "@/lib/utils/transaction-paging";
@@ -60,7 +61,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
     [visible, limit]
   );
   const categories = useMemo(() => usedCategories(transactions), [transactions]);
-  const visibleTotal = visible.reduce((sum, t) => sum + Number(t.amount), 0);
+  const visibleTotal = sumAmounts(visible);
 
   return (
     <div className="space-y-6">

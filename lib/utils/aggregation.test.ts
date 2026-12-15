@@ -42,7 +42,7 @@ describe("groupByMonth", () => {
     expect(groups.map((g) => g.label)).toEqual(["January 2026", "January 2025"]);
   });
 });
-import { groupByCategory, groupByMerchant, comparePeriods } from "./aggregation";
+import { groupByCategory, groupByMerchant, comparePeriods, sliceTotal } from "./aggregation";
 import { addDays } from "./calendar";
 
 const food = { id: "food", name: "Food", icon: "utensils", color: "#D4762C" };
@@ -237,3 +237,11 @@ function dateNDaysFrom(anchor: Date, daysOffset: number): string {
   d.setDate(d.getDate() + daysOffset);
   return d.toISOString().slice(0, 10);
 }
+
+describe("sliceTotal", () => {
+  it("sums slice amounts, and is 0 for none", () => {
+    const slice = (amount: number) => ({ category: food, amount, share: 0 });
+    expect(sliceTotal([slice(10), slice(2.5)])).toBe(12.5);
+    expect(sliceTotal([])).toBe(0);
+  });
+});
