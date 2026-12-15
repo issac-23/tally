@@ -56,6 +56,7 @@ export type Scenario =
   | "overcommitted"
   | "contractending"
   | "long"
+  | "budgets"
   | "error"
   | "boom"
   | "unreadable"
@@ -70,6 +71,7 @@ export const SCENARIOS: readonly Scenario[] = [
   "overcommitted", // standing commitments cost more than the income
   "contractending", // a second income stops partway through the projection
   "long", // long names and large amounts, for layout
+  "budgets", // monthly budgets set, one of each level, so the grid renders
   "error", // every write fails
   "boom", // every read throws — for the error boundaries
   "unreadable", // every read comes back as { error }, the way PostgREST reports one
@@ -310,6 +312,34 @@ function buildStore(scenario: Scenario): MemoryData {
         categories,
         incomeSources: [salary(9800)],
         transactions: rows,
+      };
+    }
+
+    // The "full" account plus budgets: tiny ones that spending is sure to
+    // pass, and roomy ones it won't, so the Monthly budgets table shows
+    // over, near and ok rows.
+    case "budgets": {
+      const rows = oneOffHistory(42);
+      rows.push(makeTransaction(0, 90, "Trader Joe's", "cat-groceries"));
+      rows.push(makeTransaction(0, 85, "Eversource", "cat-utilities"));
+      rows.push(makeTransaction(0, 20, "Blue Bottle", "cat-food"));
+      return {
+        profile: { id: USER_ID, savings_balance: 18400, onboarded: true },
+        categories,
+        incomeSources: [salary(4200)],
+        transactions: rows,
+        budgets: [
+          ["cat-groceries", 60],
+          ["cat-utilities", 100],
+          ["cat-food", 500],
+          ["cat-housing", 2000],
+        ].map(([category_id, amount], i) => ({
+          id: `fx-budget-${i}`,
+          user_id: USER_ID,
+          category_id: String(category_id),
+          amount: Number(amount),
+          created_at: isoDaysAgo(20),
+        })),
       };
     }
 
