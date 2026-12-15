@@ -3,6 +3,7 @@ import type { Slice, PeriodComparison } from "@/lib/utils/aggregation";
 import { formatCurrency } from "@/lib/utils/format";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { CategoryDonut } from "@/components/charts/category-donut";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 interface SpendingBreakdownProps {
   title: string;
@@ -162,13 +163,13 @@ function PeriodDelta({ comparison }: { comparison: PeriodComparison }) {
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <div className="border border-dashed border-[var(--color-border-strong)] rounded p-8 text-center space-y-2">
+    <EmptyPanel className="p-8 space-y-2">
       <Inbox
         size={28}
         className="mx-auto text-[var(--color-foreground-subtle)]"
         aria-hidden
       />
       <p className="text-sm text-[var(--color-foreground-muted)]">{message}</p>
-    </div>
+    </EmptyPanel>
   );
 }

@@ -4,6 +4,7 @@ import { Inbox } from "lucide-react";
 import { resolveSession } from "@/lib/session";
 import { orThrow } from "@/lib/store/types";
 import { TransactionBrowser } from "@/components/dashboard/transaction-browser";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 export default async function TransactionsPage() {
   const session = await resolveSession();
@@ -51,7 +52,7 @@ export default async function TransactionsPage() {
 
 function EmptyState() {
   return (
-    <div className="bg-[var(--color-surface-raised)] border border-dashed border-[var(--color-border-strong)] p-8 text-center space-y-3 sm:p-12">
+    <EmptyPanel className="p-8 space-y-3 sm:p-12">
       <Inbox
         size={32}
         className="mx-auto text-[var(--color-foreground-subtle)]"
@@ -69,6 +70,6 @@ function EmptyState() {
       >
         Add your first expense
       </Link>
-    </div>
+    </EmptyPanel>
   );
 }
