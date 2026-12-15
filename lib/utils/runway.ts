@@ -18,6 +18,14 @@ export const RUNWAY_THRESHOLDS = {
  */
 const TARGET_RUNWAY_MONTHS = 12;
 
+/** Past 50 years the figure means nothing; a deficit this slow is shown as "Over 50 years". */
+export const MAX_RUNWAY_MONTHS = 600;
+
+/** The one-decimal figure the label shows; status and days-vs-months follow it. */
+export function displayMonths(months: number): number {
+  return Math.round(months * 10) / 10;
+}
+
 /**
  * Determine the status color based on months remaining.
  */
@@ -33,6 +41,7 @@ export function runwayStatus(monthsRemaining: number): RunwayStatus {
  */
 export function runwayLabel(monthsRemaining: number): string {
   if (!isFinite(monthsRemaining)) return "Indefinite";
+  if (monthsRemaining >= MAX_RUNWAY_MONTHS) return "Over 50 years";
   return `~${describeMonths(monthsRemaining, 0)} left`;
 }
 
@@ -45,7 +54,7 @@ export function runwayLabel(monthsRemaining: number): string {
  */
 export function monthlyBudgetLimit(
   savingsBalance: number,
-  monthlySalary: number
+  monthlySalary: number,
 ): number {
   return monthlySalary + savingsBalance / TARGET_RUNWAY_MONTHS;
 }
@@ -59,10 +68,10 @@ export function monthlyBudgetLimit(
 export function calculateRunway(
   savingsBalance: number,
   monthlySalary: number,
-  monthlyAvgSpend: number
+  monthlyAvgSpend: number,
 ): RunwayInfo {
-  const netMonthly = monthlySalary - monthlyAvgSpend;
-  const burnRate = -netMonthly; // positive when overspending
+  // Round to cents so float noise in a summed burn rate can't fake a deficit.
+  const burnRate = -Math.round((monthlySalary - monthlyAvgSpend) * 100) / 100; // positive when overspending
 
   const monthsRemaining =
     burnRate <= 0 || savingsBalance <= 0
@@ -71,10 +80,16 @@ export function calculateRunway(
         : 0
       : savingsBalance / burnRate;
 
+  // A real deficit stays finite at the cap, so it never reads as a surplus.
+  const months = isFinite(monthsRemaining)
+    ? Math.min(monthsRemaining, MAX_RUNWAY_MONTHS)
+    : monthsRemaining;
+  const shown = displayMonths(months);
+
   return {
-    months_remaining: monthsRemaining,
-    status: runwayStatus(monthsRemaining),
-    label: runwayLabel(monthsRemaining),
+    months_remaining: months,
+    status: runwayStatus(shown),
+    label: runwayLabel(shown >= 1 ? shown : months),
     monthly_budget_limit: monthlyBudgetLimit(savingsBalance, monthlySalary),
     monthly_avg_spend: monthlyAvgSpend,
   };

@@ -74,7 +74,7 @@ export function runwayDelta(
   if (baseInf) return { kind: "loses-indefinite", months: nextMonths };
 
   const diff = nextMonths - baseMonths;
-  // Under a tenth of a month is noise at this precision.
+  // Under 0.05 months (about a day and a half) is noise at this precision.
   if (Math.abs(diff) < 0.05) return { kind: "same", months: 0 };
   return { kind: diff > 0 ? "gain" : "loss", months: Math.abs(diff) };
 }

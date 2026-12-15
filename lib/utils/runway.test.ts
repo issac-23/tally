@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  displayMonths,
   runwayStatus,
   runwayLabel,
   monthlyBudgetLimit,
@@ -110,5 +111,52 @@ describe("calculateRunway", () => {
     const r = calculateRunway(12000, 3000, 2000);
     expect(r.monthly_avg_spend).toBe(2000);
     expect(r.monthly_budget_limit).toBe(4000); // 3000 + 12000/12
+  });
+
+  it("caps a one-cent deficit instead of reporting a million months", () => {
+    const r = calculateRunway(10000, 3000, 3000.01);
+    expect(r.months_remaining).toBe(600);
+    expect(r.status).toBe("green");
+    expect(r.label).toBe("Over 50 years");
+  });
+
+  it("tells a capped deficit apart from a surplus", () => {
+    const surplus = calculateRunway(10000, 3000, 1000);
+    const capped = calculateRunway(10000, 3000, 3000.01);
+    expect(isFinite(surplus.months_remaining)).toBe(false);
+    expect(isFinite(capped.months_remaining)).toBe(true);
+    expect(capped.label).not.toBe(surplus.label);
+  });
+
+  it("agrees between label and displayed months in the 0.95-0.99 band", () => {
+    const r = calculateRunway(960, 0, 1000); // 0.96 months
+    expect(displayMonths(r.months_remaining)).toBe(1);
+    expect(r.label).toBe("~1 month left");
+    expect(r.status).toBe("orange");
+  });
+
+  it("treats breakeven from summed floats as indefinite", () => {
+    const spend = 0.1 + 0.2; // 0.30000000000000004
+    const r = calculateRunway(10000, 0.3, spend);
+    expect(r.months_remaining).toBe(Infinity);
+    expect(r.label).toBe("Indefinite");
+  });
+
+  it("keeps status and label consistent when the label rounds up", () => {
+    // 5.96 months shows as ~6 months, so it must be green
+    const a = calculateRunway(5960, 0, 1000);
+    expect(a.label).toBe("~6 months left");
+    expect(a.status).toBe("green");
+    // 2.96 months shows as ~3 months, so it must be yellow
+    const b = calculateRunway(2960, 0, 1000);
+    expect(b.label).toBe("~3 months left");
+    expect(b.status).toBe("yellow");
+  });
+
+  it("keeps exact boundaries at 6, 3 and 1 months", () => {
+    expect(calculateRunway(6000, 0, 1000).status).toBe("green");
+    expect(calculateRunway(3000, 0, 1000).status).toBe("yellow");
+    expect(calculateRunway(1000, 0, 1000).status).toBe("orange");
+    expect(calculateRunway(940, 0, 1000).status).toBe("red");
   });
 });
