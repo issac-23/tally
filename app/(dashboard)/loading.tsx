@@ -2,7 +2,7 @@ export default function DashboardLoading() {
   return (
     <main className="px-4 py-6 sm:px-6 sm:py-10" role="status" aria-live="polite">
       <span className="sr-only">Loading your dashboard…</span>
-      <div className="mx-auto max-w-7xl space-y-6 sm:space-y-8">
+      <div className="space-y-[var(--page-gap)]">
         <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="h-8 w-56 animate-pulse rounded bg-[var(--color-surface)]" />

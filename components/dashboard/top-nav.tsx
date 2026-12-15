@@ -19,8 +19,8 @@ export function TopNav({ demo = false }: { demo?: boolean }) {
     navItems.find((item) => isActiveRoute(pathname, item.href))?.href ?? null;
 
   return (
-    <header className="sticky top-0 z-30 bg-[var(--color-background)]/85 backdrop-blur border-b border-[var(--color-border)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+    <header className="top-bar sticky top-0 z-30">
+      <div className="page-shell">
         {/* Row 1: identity + account. On sm+ the nav joins this row. */}
         <div className="h-14 flex items-center justify-between gap-3 sm:gap-6">
           <Link href="/dashboard" className="shrink-0">

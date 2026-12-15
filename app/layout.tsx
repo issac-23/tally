@@ -73,7 +73,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeCleanup }} />
       </head>
-      <body className="min-h-full flex flex-col bg-[var(--color-background)] text-[var(--color-foreground)]">
+      <body className="min-h-full flex flex-col text-[var(--color-foreground)]">
         {children}
       </body>
     </html>

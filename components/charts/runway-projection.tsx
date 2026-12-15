@@ -175,7 +175,7 @@ export function RunwayProjection({
                   y={y(t)}
                   dy="0.32em"
                   textAnchor="end"
-                  className="fill-[var(--color-foreground-muted)] font-mono text-[11px]"
+                  className="fill-[var(--color-foreground-muted)] font-mono text-xs"
                 >
                   {formatCurrencyCompact(t)}
                 </text>
@@ -188,7 +188,7 @@ export function RunwayProjection({
                   x={x(i)}
                   y={HEIGHT - 8}
                   textAnchor={i === 0 ? "start" : i === last ? "end" : "middle"}
-                  className="fill-[var(--color-foreground-muted)] font-mono text-[11px] uppercase"
+                  className="fill-[var(--color-foreground-muted)] font-mono text-xs uppercase"
                 >
                   {monthLabels[i] ?? ""}
                 </text>
@@ -231,7 +231,7 @@ export function RunwayProjection({
                   x={x(Math.round(last / 4))}
                   y={y(budgetLine.points[Math.round(last / 4)]?.balance ?? 0) - 8}
                   textAnchor="middle"
-                  className="fill-[var(--color-foreground-muted)] font-mono text-[10px] uppercase tracking-[0.08em]"
+                  className="fill-[var(--color-foreground-muted)] font-mono text-xs uppercase tracking-[0.08em]"
                 >
                   At budget
                 </text>
@@ -280,7 +280,7 @@ export function RunwayProjection({
                         ? "end"
                         : "middle"
                   }
-                  className="fill-[var(--color-status-red)] font-mono text-[11px] uppercase"
+                  className="fill-[var(--color-status-red)] font-mono text-xs uppercase"
                 >
                   Runs out here
                 </text>
@@ -290,7 +290,7 @@ export function RunwayProjection({
                 x={penX - 18}
                 y={Math.max(M.top + 4, penY - 14)}
                 textAnchor="end"
-                className="fill-[var(--color-foreground-muted)] font-mono text-[11px] uppercase"
+                className="fill-[var(--color-foreground-muted)] font-mono text-xs uppercase"
               >
                 No end in sight
               </text>

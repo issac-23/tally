@@ -19,7 +19,7 @@ export default async function DashboardLayout({
       <TimeZoneSync />
       <TopNav demo={demo} />
       {demo && <DemoBanner />}
-      {children}
+      <div className="page-shell flex-1">{children}</div>
     </>
   );
 }

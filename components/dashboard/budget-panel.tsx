@@ -39,7 +39,7 @@ export function BudgetPanel({ budgets }: { budgets: BudgetUsage[] }) {
       <div role="table" aria-label="Monthly budgets" className="text-sm">
         <div
           role="row"
-          className={`${COLS} border-b border-[var(--color-border)] pb-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]`}
+          className={`${COLS} border-b border-[var(--color-border)] pb-2 font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]`}
         >
           <span role="columnheader">Category</span>
           <span role="columnheader" className="text-right">Budgeted</span>

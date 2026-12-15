@@ -64,7 +64,7 @@ export function SpendingBreakdown({
           <div role="table" aria-label={title} className="text-sm">
             <div
               role="row"
-              className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] gap-x-4 border-b border-[var(--color-border)] pb-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]"
+              className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] gap-x-4 border-b border-[var(--color-border)] pb-2 font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]"
             >
               <span role="columnheader">Name</span>
               <span role="columnheader" className="text-right">Spent</span>

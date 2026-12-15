@@ -127,7 +127,7 @@ export function RunwayFigure({
 /** Healthy 6+ months · Watch 3–6 · ... — the scale the colour is read on. */
 export function ThresholdScale() {
   return (
-    <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--color-foreground-muted)]">
+    <p className="font-mono text-xs uppercase tracking-[0.06em] text-[var(--color-foreground-muted)]">
       Healthy {RUNWAY_THRESHOLDS.GREEN_MIN}+ mo · Watch{" "}
       {RUNWAY_THRESHOLDS.YELLOW_MIN}–{RUNWAY_THRESHOLDS.GREEN_MIN} · Tight{" "}
       {RUNWAY_THRESHOLDS.ORANGE_MIN}–{RUNWAY_THRESHOLDS.YELLOW_MIN} · Critical
