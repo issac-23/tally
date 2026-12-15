@@ -3,9 +3,8 @@ import { canUseCategory } from "./category-access";
 import { createFixtureStore } from "@/lib/dev/fixtures";
 import type { Store, StoreResult } from "@/lib/store/types";
 import type { CategoryRecord } from "@/lib/store/types";
+import { OTHER as OTHER_USER_ID, USER as USER_ID } from "@/lib/test-support";
 
-const USER_ID = "00000000-0000-4000-8000-000000000001";
-const OTHER_USER_ID = "00000000-0000-4000-8000-000000000002";
 
 /** Answers every lookup with one fixed result, as if RLS had let it through. */
 function storeFinding(result: StoreResult<CategoryRecord | null>): Store {

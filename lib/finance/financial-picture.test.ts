@@ -3,8 +3,7 @@ import { createFixtureStore, resetFixtureStores } from "@/lib/dev/fixtures";
 import { createMemoryStore } from "@/lib/store/memory-store";
 import type { Store } from "@/lib/store/types";
 import { loadFinancialPicture, type FinancialPicture } from "./financial-picture";
-
-const USER_ID = "00000000-0000-4000-8000-000000000001";
+import { USER as USER_ID } from "@/lib/test-support";
 
 async function load(scenario: string, now?: Date) {
   return loadFinancialPicture(createFixtureStore({ scenario }), USER_ID, now);

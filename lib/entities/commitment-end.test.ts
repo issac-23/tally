@@ -3,13 +3,9 @@ import { createMemoryStore, type MemoryData } from "@/lib/store/memory-store";
 import { recurringMonthlyTotal } from "@/lib/utils/recurrence";
 import { createTransaction, deleteTransaction, resumeRecurring, stopRecurring, updateTransaction } from "./transaction";
 import type { Store } from "./write";
-
-const USER = "00000000-0000-4000-8000-000000000001";
+import { presetCategory, USER } from "@/lib/test-support";
 
 function seed(): { store: Store; data: MemoryData } {
-  const preset = (id: string, name: string) => ({
-    id, user_id: null, name, color: "#111111", icon: "tag", is_preset: true, created_at: "2020-01-01",
-  });
   const tx = (id: string, date: string, over: Record<string, unknown> = {}) => ({
     id,
     user_id: USER,
@@ -24,7 +20,7 @@ function seed(): { store: Store; data: MemoryData } {
   });
   const data: MemoryData = {
     profile: { id: USER, savings_balance: 1000, onboarded: true },
-    categories: [preset("cat-fun", "Fun"), preset("cat-other", "Other")],
+    categories: [presetCategory("cat-fun", "Fun"), presetCategory("cat-other", "Other")],
     transactions: [tx("t1", "2026-09-01"), tx("t2", "2026-10-01"), tx("t3", "2026-11-01")],
     incomeSources: [],
   };
