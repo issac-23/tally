@@ -582,10 +582,8 @@ export function createMemoryStore(options: MemoryOptions): Store {
         write(userId, () => {
           const row = data.transactions.find((t) => t.id === id && t.user_id === userId);
           if (!row) return stored(false);
-          // transactions_ends_on_check, which Postgres enforces for the Supabase store.
-          if (day !== null && (row.recurrence === "once" || day < row.date)) {
-            return violates("transactions_ends_on_check");
-          }
+          // transactions_ends_on_check.
+          if (day !== null && day < row.date) return violates("transactions_ends_on_check");
           row.ends_on = day;
           return stored(true);
         }),
