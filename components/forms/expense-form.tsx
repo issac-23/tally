@@ -6,7 +6,6 @@ import { updateTransaction } from "@/app/(dashboard)/transactions/actions";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
-import { today as todayKey } from "@/lib/utils/calendar";
 import {
   RECURRENCE_OPTIONS,
   monthlyEquivalent,
@@ -33,13 +32,14 @@ interface ExpenseFormProps {
   categories: Pick<Category, "id" | "name" | "icon" | "color">[];
   /** Omit to create. Pass a row to edit it in place. */
   transaction?: EditableTransaction;
+  /** The viewer's day key, from the server, so the default date and max follow their zone. */
+  today: string;
 }
 
 const FIELD_CLASS =
   "min-h-11 w-full bg-[var(--color-surface-raised)] border border-[var(--color-border-strong)] rounded px-3 py-2.5 text-[var(--color-foreground)] focus:outline-none focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand-subtle)] transition-all disabled:cursor-not-allowed disabled:bg-[var(--color-surface)] disabled:text-[var(--color-foreground-subtle)]";
 
-export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
-  const today = todayKey();
+export function ExpenseForm({ categories, transaction, today }: ExpenseFormProps) {
   const editing = transaction !== undefined;
 
   const [amount, setAmount] = useState<number | string>(
