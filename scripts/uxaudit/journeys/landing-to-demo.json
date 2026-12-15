@@ -1,0 +1,18 @@
+{
+  "id": "landing-to-demo",
+  "name": "Reach the demo from the landing page",
+  "goal": "A visitor with no session opens the landing page, follows Try the demo and sees a populated dashboard without signing in.",
+  "starting_path": "/",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "ms": 800 },
+    { "action": "screenshot", "name": "landing" },
+    { "action": "click", "selector": "a[href='/demo']", "expect_change": { "kind": "navigation", "timeout_ms": 8000 } },
+    { "action": "wait", "ms": 1500 },
+    { "action": "screenshot", "name": "dashboard-after-demo" },
+    { "action": "scroll", "to": "bottom" },
+    { "action": "wait", "ms": 500 },
+    { "action": "screenshot", "name": "dashboard-scrolled" }
+  ],
+  "success_criteria": "The dashboard renders with sample data, the demo banner is visible, and the user did not have to sign in."
+}

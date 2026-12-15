@@ -1,0 +1,18 @@
+{
+  "id": "_ftue",
+  "name": "First-time visitor reaches first value",
+  "goal": "A brand-new visitor with no cookies understands what the app is and reaches the sample account within a few seconds and one click.",
+  "starting_path": "/",
+  "viewport": { "width": 1440, "height": 900 },
+  "viewport_only": true,
+  "steps": [
+    { "action": "wait", "ms": 800 },
+    { "action": "screenshot", "name": "landing-1s" },
+    { "action": "wait", "ms": 4200 },
+    { "action": "screenshot", "name": "landing-5s" },
+    { "action": "click", "selector": "a[href='/demo']", "expect_change": { "kind": "navigation", "timeout_ms": 8000 } },
+    { "action": "wait", "ms": 1500 },
+    { "action": "screenshot", "name": "first-click-result" }
+  ],
+  "success_criteria": "A brand-new user can identify the product and reach a first action within 5 seconds and one click."
+}

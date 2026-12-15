@@ -1,0 +1,88 @@
+{
+  "id": "read-runway",
+  "name": "Read my runway and projection",
+  "goal": "Find out how long savings last at the current burn rate and what that looks like over the next 12 months.",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewport_only": false,
+  "steps": [
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "screenshot",
+      "name": "runway-card"
+    },
+    {
+      "action": "scroll",
+      "y": 500
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "screenshot",
+      "name": "summary-and-projection"
+    },
+    {
+      "action": "scroll",
+      "y": 1100
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "screenshot",
+      "name": "committed-and-upcoming"
+    },
+    {
+      "action": "scroll",
+      "y": 1700
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "screenshot",
+      "name": "category-and-merchant"
+    },
+    {
+      "action": "scroll",
+      "y": 2400
+    },
+    {
+      "action": "wait",
+      "ms": 500
+    },
+    {
+      "action": "screenshot",
+      "name": "recent-transactions"
+    },
+    {
+      "action": "click",
+      "selector": "a[href='/transactions']:has-text('See all')",
+      "expect_change": {
+        "kind": "navigation",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "screenshot",
+      "name": "see-all-result"
+    }
+  ],
+  "success_criteria": "The user can state their runway in months and its status color, and see where the money goes by category and merchant, without leaving the dashboard.",
+  "context": "returning",
+  "non_fakeable_skips": [],
+  "starting_path": "/demo"
+}

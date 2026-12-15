@@ -1,0 +1,77 @@
+{
+  "id": "stop-recurring",
+  "name": "Stop a recurring expense",
+  "goal": "Find a recurring expense, open it and stop it repeating.",
+  "starting_path": "/demo",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "click",
+      "selector": "a[href='/transactions']:has-text('Transactions')",
+      "expect_change": {
+        "kind": "navigation",
+        "timeout_ms": 8000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "click",
+      "selector": "button[aria-pressed]"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "screenshot",
+      "name": "recurring-rows"
+    },
+    {
+      "action": "click",
+      "selector": "a[aria-label='Edit Streamline Video']",
+      "expect_change": {
+        "kind": "navigation",
+        "timeout_ms": 8000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "edit-expense-form"
+    },
+    {
+      "action": "scroll",
+      "to": "bottom"
+    },
+    {
+      "action": "wait",
+      "ms": 400
+    },
+    {
+      "action": "click",
+      "selector": "text=Stop repeating"
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "after-stop-repeating"
+    }
+  ],
+  "success_criteria": "The user reaches the stop control from a recurring row and activates it; the result (refused in the demo, stopped for a real account) is visible."
+}

@@ -1,0 +1,56 @@
+{
+  "id": "explore-projection",
+  "name": "Ask 'what if I spent less?'",
+  "goal": "Drag the spending slider on the projection to see how a different monthly spend changes the runway.",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewport_only": false,
+  "steps": [
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "screenshot",
+      "name": "projection-before"
+    },
+    {
+      "action": "click",
+      "selector": "button:has-text(\"Try tighter spending\")"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "screenshot",
+      "name": "projection-lower-spend"
+    },
+    {
+      "action": "click",
+      "selector": "text=Reset"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "screenshot",
+      "name": "projection-lowest-spend"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "screenshot",
+      "name": "projection-after-reset"
+    }
+  ],
+  "success_criteria": "Moving the slider visibly changes the projected line and runway figure, and reset returns to the real numbers. Nothing is saved.",
+  "context": "returning",
+  "non_fakeable_skips": [],
+  "starting_path": "/demo"
+}
