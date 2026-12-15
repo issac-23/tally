@@ -158,6 +158,16 @@ describe("migration 011 against validateIncomeInput", () => {
   });
 });
 
+describe("migration 012 against validateIncomeInput", () => {
+  it("bounds all three income dates from 1900, as the validator does", () => {
+    const sql012 = migration("012");
+    for (const column of ["starts_on", "ends_on", "pay_on"]) {
+      expect(sql012).toContain(`${column} >= '1900-01-01'`);
+    }
+    expect(sql012).toMatch(/not valid;/);
+  });
+});
+
 describe("recurrence lists against lib/utils/recurrence.ts", () => {
   /** The values inside `recurrence in ( ... )` of a migration. */
   function recurrenceList(sql: string): string[] {
