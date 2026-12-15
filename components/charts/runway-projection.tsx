@@ -202,15 +202,40 @@ export function RunwayProjection({
               strokeLinejoin="round"
             />
 
-            {projection.depletionIndex !== null && (
-              <circle
-                cx={x(projection.depletionIndex)}
-                cy={y(0)}
-                r={5}
-                fill="var(--color-status-red)"
-                stroke="var(--color-background)"
-                strokeWidth={2}
-              />
+            {projection.depletionIndex !== null ? (
+              <g>
+                <circle
+                  cx={x(projection.depletionIndex)}
+                  cy={y(0)}
+                  r={5}
+                  fill="var(--color-status-red)"
+                  stroke="var(--color-background)"
+                  strokeWidth={2}
+                />
+                <text
+                  x={x(projection.depletionIndex)}
+                  y={y(0) - 12}
+                  textAnchor={
+                    projection.depletionIndex < last * 0.15
+                      ? "start"
+                      : projection.depletionIndex > last * 0.85
+                        ? "end"
+                        : "middle"
+                  }
+                  className="fill-[var(--color-status-red)] font-mono text-[11px] uppercase"
+                >
+                  Runs out here
+                </text>
+              </g>
+            ) : (
+              <text
+                x={penX - 18}
+                y={Math.max(M.top + 4, penY - 14)}
+                textAnchor="end"
+                className="fill-[var(--color-foreground-muted)] font-mono text-[11px] uppercase"
+              >
+                No end in sight
+              </text>
             )}
           </svg>
 

@@ -243,7 +243,7 @@ function BudgetVsSpending({
       </span>
       {hasSpendingData && Math.abs(over) >= 1 && (
         <span
-          className="ml-2 font-mono text-xs uppercase tracking-[0.06em]"
+          className="ml-2 font-sans text-sm font-semibold"
           style={{
             color:
               over > 0 ? "var(--color-status-red)" : "var(--color-status-green)",
