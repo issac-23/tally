@@ -425,7 +425,7 @@ function toCategoryRef(value: unknown): CategoryRef | null {
     id: c.id,
     name: text(c.name) ?? "",
     icon: text(c.icon) ?? "tag",
-    color: text(c.color) ?? "#9CA3AF",
+    color: text(c.color) ?? "#6F7780",
   };
 }
 
@@ -435,7 +435,7 @@ function toCategoryRecord(row: Row): CategoryRecord {
     user_id: text(row.user_id),
     name: String(row.name),
     icon: text(row.icon) ?? "tag",
-    color: text(row.color) ?? "#9CA3AF",
+    color: text(row.color) ?? "#6F7780",
     is_preset: row.is_preset === true,
   };
 }
