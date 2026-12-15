@@ -159,7 +159,8 @@ export interface Store {
     remove(userId: string, id: string): Promise<StoreResult<void>>;
     /**
      * Stop (a day) or resume (null) a recurring expense. False when no
-     * recurring expense of the user's has that id.
+     * expense of the user's has that id. Which rows to write is
+     * lib/entities/series.ts's call.
      */
     setEndsOn(
       userId: string,
