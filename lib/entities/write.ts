@@ -25,9 +25,10 @@ export interface Refresh {
   type?: "page" | "layout";
 }
 
-export type WriteResult =
-  | { ok: true; refresh: Refresh[] }
-  | { ok: false; error: string };
+/** `data` is an optional payload a write hands back to its action, win or lose. */
+export type WriteResult<T = never> =
+  | { ok: true; refresh: Refresh[]; data?: T }
+  | { ok: false; error: string; data?: T };
 
 export const NOT_SIGNED_IN = "You're not signed in.";
 
