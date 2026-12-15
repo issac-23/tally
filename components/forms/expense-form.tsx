@@ -34,7 +34,7 @@ interface ExpenseFormProps {
 }
 
 const FIELD_CLASS =
-  "w-full bg-[var(--color-surface-raised)] border border-[var(--color-border-strong)] rounded px-3 py-2.5 text-[var(--color-foreground)] focus:outline-none focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand-subtle)] transition-all";
+  "min-h-11 w-full bg-[var(--color-surface-raised)] border border-[var(--color-border-strong)] rounded px-3 py-2.5 text-[var(--color-foreground)] focus:outline-none focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand-subtle)] transition-all disabled:cursor-not-allowed disabled:bg-[var(--color-surface)] disabled:text-[var(--color-foreground-subtle)]";
 
 export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
   const today = todayKey();
@@ -109,7 +109,7 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
         <div className="space-y-1.5">
           <label
             htmlFor="amount"
-            className="block text-sm font-medium text-[var(--color-foreground)]"
+            className="label-mono block"
           >
             Amount
           </label>
@@ -131,7 +131,7 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
               placeholder="0.00"
               required
               autoFocus
-              className={`${FIELD_CLASS} pl-7 pr-3`}
+              className={`${FIELD_CLASS} pl-7 pr-3 font-mono tabular-nums`}
             />
           </div>
         </div>
@@ -139,7 +139,7 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
         <div className="space-y-1.5">
           <label
             htmlFor="date"
-            className="block text-sm font-medium text-[var(--color-foreground)]"
+            className="label-mono block"
           >
             Date
           </label>
@@ -159,7 +159,7 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
       <div className="space-y-1.5">
         <label
           htmlFor="category"
-          className="block text-sm font-medium text-[var(--color-foreground)]"
+          className="label-mono block"
         >
           Category
         </label>
@@ -187,7 +187,7 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
       <div className="space-y-1.5">
         <label
           htmlFor="recurrence"
-          className="block text-sm font-medium text-[var(--color-foreground)]"
+          className="label-mono block"
         >
           How often
         </label>
@@ -225,10 +225,10 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
       <div className="space-y-1.5">
         <label
           htmlFor="merchant"
-          className="block text-sm font-medium text-[var(--color-foreground)]"
+          className="label-mono block"
         >
           Merchant{" "}
-          <span className="text-[var(--color-foreground-muted)] font-normal">
+          <span className="font-normal normal-case tracking-normal">
             (optional)
           </span>
         </label>
@@ -247,10 +247,10 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
       <div className="space-y-1.5">
         <label
           htmlFor="note"
-          className="block text-sm font-medium text-[var(--color-foreground)]"
+          className="label-mono block"
         >
           Note{" "}
-          <span className="text-[var(--color-foreground-muted)] font-normal">
+          <span className="font-normal normal-case tracking-normal">
             (optional)
           </span>
         </label>
@@ -270,7 +270,7 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
           ref={shakeRef}
           type="submit"
           disabled={submitting || !amount || !categoryId || !dirty}
-          className="btn-primary t-input w-full px-4 py-3"
+          className="btn-primary t-input min-h-11 w-full px-4 py-3"
         >
           {submitting
             ? "Saving..."
@@ -282,7 +282,7 @@ export function ExpenseForm({ categories, transaction }: ExpenseFormProps) {
         </button>
 
         {error && (
-          <p className="text-xs text-[var(--color-status-red)] text-center">
+          <p role="alert" className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1.5 text-xs font-medium text-[var(--color-status-red)]">
             {error}
           </p>
         )}

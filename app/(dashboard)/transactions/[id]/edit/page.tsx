@@ -54,6 +54,7 @@ export default async function EditTransactionPage({
       <div className="max-w-md mx-auto space-y-8">
         <div className="flex items-end justify-between gap-3">
           <div className="space-y-1.5">
+            <p className="label-mono label-bracket">Ledger</p>
             <h1 className="text-display font-display tracking-tight text-[var(--color-foreground)]">
               Edit expense
             </h1>
@@ -63,13 +64,13 @@ export default async function EditTransactionPage({
           </div>
           <Link
             href="/transactions"
-            className="text-sm text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors shrink-0"
+            className="inline-flex min-h-11 shrink-0 items-center font-mono text-xs uppercase tracking-wider text-[var(--color-foreground-muted)] transition-colors hover:text-[var(--color-brand)]"
           >
             Cancel
           </Link>
         </div>
 
-        <div className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded p-6">
+        <div className="relative bg-[var(--color-surface-raised)] border border-[var(--color-border-strong)] p-5 sm:p-6">
           <ExpenseForm
             categories={categories}
             transaction={transaction}
