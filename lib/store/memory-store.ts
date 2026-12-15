@@ -142,7 +142,10 @@ const WRITE_FAILURE = {
 let sequence = 0;
 let lastCreated = 0;
 
-/** Strictly increasing, so "newest first" has an answer for rows made in the same millisecond. */
+/** Zero-padded so string order is creation order, for the id tie-break. */
+const transactionId = () => `mem-tx-${String(++sequence).padStart(9, "0")}`;
+
+/** Strictly increasing per statement; one batch shares one, as now() is the transaction start. */
 function createdNow(): string {
   lastCreated = Math.max(Date.now(), lastCreated + 1);
   return new Date(lastCreated).toISOString();
@@ -244,10 +247,13 @@ export function createMemoryStore(options: MemoryOptions): Store {
   const mine = <T extends { user_id: string }>(rows: T[]) =>
     rows.filter((row) => row.user_id === viewerId);
 
+  // date, created_at, id, all descending, as the Supabase store orders them.
   const newestFirst = (a: TransactionRow, b: TransactionRow) =>
     a.date !== b.date
       ? a.date < b.date ? 1 : -1
-      : a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0;
+      : a.created_at !== b.created_at
+        ? a.created_at < b.created_at ? 1 : -1
+        : a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 
   /** transactions_ and budgets_category_ownership: a preset, or one of the writer's own. */
   function categoryUsable(userId: string, categoryId: string | null): boolean {
@@ -532,7 +538,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
           const bad = transactionViolation(fields);
           if (bad) return bad;
           data.transactions.push({
-            id: `mem-tx-${++sequence}`,
+            id: transactionId(),
             user_id: userId,
             ...fields,
             amount: cents(fields.amount),
@@ -554,13 +560,14 @@ export function createMemoryStore(options: MemoryOptions): Store {
             const bad = transactionViolation(fields);
             if (bad) return bad;
           }
+          const created_at = createdNow();
           for (const fields of rows) {
             data.transactions.push({
-              id: `mem-tx-${++sequence}`,
+              id: transactionId(),
               user_id: userId,
               ...fields,
               amount: cents(fields.amount),
-              created_at: createdNow(),
+              created_at,
             });
           }
           return stored(undefined);
@@ -579,8 +586,10 @@ export function createMemoryStore(options: MemoryOptions): Store {
           }
           const bad = transactionViolation(fields);
           if (bad) return bad;
+          const endsOn = fields.recurrence === "once" ? null : (row.ends_on ?? null);
+          if (endsOn !== null && endsOn < fields.date) return violates("transactions_ends_on_check");
           Object.assign(row, fields, { amount: cents(fields.amount) });
-          if (fields.recurrence === "once") row.ends_on = null;
+          row.ends_on = endsOn;
           return stored(true);
         }),
 
@@ -589,7 +598,9 @@ export function createMemoryStore(options: MemoryOptions): Store {
           const row = data.transactions.find((t) => t.id === id && t.user_id === userId);
           if (!row) return stored(false);
           // transactions_ends_on_check.
-          if (day !== null && day < row.date) return violates("transactions_ends_on_check");
+          if (day !== null && (row.recurrence === "once" || day < row.date)) {
+            return violates("transactions_ends_on_check");
+          }
           row.ends_on = day;
           return stored(true);
         }),
