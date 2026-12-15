@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requireSession } from "@/lib/session";
+import { requireSession, viewerTimeZone } from "@/lib/session";
+import { today as todayIn } from "@/lib/utils/calendar";
 import { orThrow } from "@/lib/store/types";
 import { ExpenseForm } from "@/components/forms/expense-form";
 
@@ -35,7 +36,10 @@ export default async function NewTransactionPage() {
 
         {/* Form */}
         <div className="relative bg-[var(--color-surface-raised)] border border-[var(--color-border-strong)] p-5 sm:p-6">
-          <ExpenseForm categories={categories ?? []} />
+          <ExpenseForm
+            categories={categories ?? []}
+            today={todayIn(new Date(), await viewerTimeZone())}
+          />
         </div>
 
       </div>
