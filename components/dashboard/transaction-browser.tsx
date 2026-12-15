@@ -63,7 +63,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
             onChange={(e) => setFilter({ ...filter, query: e.target.value })}
             placeholder="Search merchant, note or category…"
             aria-label="Search transactions"
-            className="w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] py-2.5 pl-9 pr-3 text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]"
+            className="w-full min-h-11 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] py-2.5 pl-9 pr-3 text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]"
           />
         </div>
 
@@ -71,7 +71,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
           value={filter.categoryId}
           onChange={(e) => setFilter({ ...filter, categoryId: e.target.value })}
           aria-label="Filter by category"
-          className="rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2.5 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] sm:w-48"
+          className="min-h-11 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2.5 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] sm:w-48"
         >
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -87,7 +87,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
             setFilter({ ...filter, recurringOnly: !filter.recurringOnly })
           }
           aria-pressed={filter.recurringOnly}
-          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded border px-3 py-2.5 text-sm font-medium transition-colors ${
+          className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded border px-3 py-2.5 font-mono text-xs font-medium uppercase tracking-wider transition-colors ${
             filter.recurringOnly
               ? "border-[var(--color-brand)] bg-[var(--color-brand-subtle)] text-[var(--color-brand)]"
               : "border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface)]"
@@ -101,7 +101,11 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
       {/* Stacks on a phone. Side by side, "22 total · $129,217 spent" wrapped
           onto three lines beside the export button. */}
       <div className="flex flex-col items-start gap-3 px-1 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-[var(--color-foreground-muted)]">
+        <p
+          className="label-mono"
+          role="status"
+          aria-live="polite"
+        >
           {visible.length === transactions.length
             ? `${transactions.length} total`
             : `${visible.length} of ${transactions.length}`}{" "}
@@ -122,14 +126,14 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
         {groupByMonth(visible).map((group) => (
           <section key={group.key} className="space-y-2">
             <div className="flex items-baseline justify-between gap-3 px-1">
-              <h2 className="text-sm font-semibold text-[var(--color-foreground)]">
+              <h2 className="label-mono label-bracket text-[var(--color-foreground)]">
                 {group.label}
               </h2>
-              <p className="text-sm tabular-nums text-[var(--color-foreground-muted)]">
+              <p className="text-right font-mono text-sm tabular-nums text-[var(--color-foreground)]">
                 {formatCurrency(group.total)}
               </p>
             </div>
-            <ul className="overflow-hidden rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)]">
+            <ul className="overflow-hidden border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)]">
               {group.transactions.map((t, i) => (
                 <li
                   key={t.id}
@@ -152,7 +156,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
  */
 function NoMatches({ onClear }: { onClear: () => void }) {
   return (
-    <div className="rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-8 text-center">
+    <div className="border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-8 text-center">
       <SearchX
         size={28}
         className="mx-auto text-[var(--color-foreground-subtle)]"
@@ -167,7 +171,7 @@ function NoMatches({ onClear }: { onClear: () => void }) {
       <button
         type="button"
         onClick={onClear}
-        className="mt-4 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
+        className="mt-4 min-h-11 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 font-mono text-xs font-medium uppercase tracking-wider text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
       >
         Clear filters
       </button>
