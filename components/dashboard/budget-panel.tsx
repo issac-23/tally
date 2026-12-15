@@ -37,7 +37,7 @@ export function BudgetPanel({ budgets }: { budgets: BudgetUsage[] }) {
           real Budgeted and Balance figures. This calendar month. */}
       <table aria-label="Monthly budgets" className="w-full text-sm">
         <thead>
-          <tr className="border-b border-[var(--color-border)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]">
+          <tr className="border-b border-[var(--color-border)] font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]">
             <th scope="col" className="pb-2 text-left font-normal">Category</th>
             <th scope="col" className="pb-2 pl-3 text-right font-normal sm:pl-6">Budgeted</th>
             <th scope="col" className="pb-2 pl-3 text-right font-normal sm:pl-6">Spent</th>

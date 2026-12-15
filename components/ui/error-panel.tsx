@@ -43,7 +43,7 @@ export function ErrorPanel({
         <div className="flex flex-col items-center gap-2 pt-1">{children}</div>
       )}
       {digest && (
-        <p className="pt-1 font-mono text-[11px] text-[var(--color-foreground-subtle)]">
+        <p className="pt-1 font-mono text-xs text-[var(--color-foreground-muted)]">
           {digest}
         </p>
       )}

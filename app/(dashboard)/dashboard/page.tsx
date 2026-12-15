@@ -68,7 +68,7 @@ export default async function DashboardPage() {
 
   return (
     <main className="px-4 py-6 sm:px-6 sm:py-10">
-      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+      <div className="space-y-[var(--page-gap)]">
 
         {/* Greeting stays quiet; the runway below is the answer. */}
         <section className="flex items-center justify-between gap-4">
@@ -129,7 +129,7 @@ export default async function DashboardPage() {
 
         {/* Secondary tier: the next 30 days as a strip, then the detail. */}
         <div
-          className="t-reveal space-y-6 sm:space-y-8"
+          className="t-reveal space-y-[var(--page-gap)]"
           style={{ "--i": 4 } as CSSProperties}
         >
         <Cell index={nextIndex()}>
@@ -262,7 +262,7 @@ function Readout({
     >
       <span
         aria-hidden
-        className="absolute right-2 top-2 font-mono text-[10px] text-[var(--color-foreground-subtle)]"
+        className="absolute right-2 top-2 font-mono text-xs text-[var(--color-foreground-muted)]"
       >
         {index}
       </span>

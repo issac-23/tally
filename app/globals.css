@@ -16,10 +16,20 @@
 
   /* ---------- Content: ink ---------- */
   --color-foreground: #14202B;
-  --color-foreground-muted: #4F5B66;
+  --color-foreground-muted: #46525D;
   /* Decoration only: empty-state icons, rules, idle affordances. Text uses
      foreground-muted, which clears 4.5:1 on the paper. */
   --color-foreground-subtle: #7A8590;
+
+  /* ---------- Layout: one column, one gutter ---------- */
+  /* Content is 80rem wide; the gutter grows with the screen (16px at 390,
+     48px from 1200 up) so the margins never feel pinched or lost. */
+  --page-gutter: clamp(1rem, 4vw, 3rem);
+  --page-content: 80rem;
+  --page-max: calc(var(--page-content) + 2 * var(--page-gutter));
+  /* Vertical rhythm between sections and around the page. */
+  --page-gap: 1.5rem;
+  --page-pad-y: 1.5rem;
 
   /* ---------- Hairlines (ink-tinted) ---------- */
   --color-border: rgb(20 32 43 / 0.16);
@@ -57,6 +67,8 @@
   --text-display: 30px;
   --text-h1: 22px;
   --text-h2: 18px;
+  /* Floor for every caption, index and chart label. */
+  --text-caption: 12px;
 
   /* ---------- Font families ---------- */
   --font-sans: var(--font-barlow);
@@ -65,7 +77,7 @@
 }
 
 /* The ground is chart paper: fine 16px rules under major 80px ones. */
-body {
+html {
   background-color: var(--color-background);
   background-image:
     linear-gradient(var(--grid-major) 1px, transparent 1px),
@@ -73,6 +85,8 @@ body {
     linear-gradient(var(--grid-fine) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-fine) 1px, transparent 1px);
   background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+body {
   color: var(--color-foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 16px;
@@ -90,6 +104,39 @@ body {
   color: var(--color-foreground);
 }
 
+/* The one content column. The top bar and every page body sit in it, so
+   their edges line up at any width. Pages keep their own px/max-w classes
+   for now, so the shell takes over the side padding and the dashboard's
+   own 7xl cap here instead. */
+.page-shell {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+.page-shell > main {
+  padding-inline: 0;
+  padding-block: var(--page-pad-y);
+}
+@media (min-width: 640px) {
+  :root { --page-gap: 2rem; --page-pad-y: 2.5rem; }
+}
+
+/* Top bar: edge to edge, no rule and no blur. It is paper with the grid
+   ghosting through, and its lower edge fades into the page so scrolled
+   content never meets a hard line. */
+.top-bar {
+  background: rgb(230 236 228 / 0.86);
+}
+.top-bar::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 1rem;
+  background: linear-gradient(rgb(230 236 228 / 0.86), transparent);
+  pointer-events: none;
+}
+
 /* Bracketed caption: [ RUNWAY ]. The brackets are drawn, not spoken. */
 .label-bracket::before { content: "[\00a0" / ""; }
 .label-bracket::after { content: "\00a0]" / ""; }
@@ -103,15 +150,15 @@ body {
   padding: 0 0.25rem;
   background: var(--color-background);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 1rem;
-  color: var(--color-foreground-subtle);
+  color: var(--color-foreground-muted);
 }
 
 /* Small uppercase instrument labels. */
 .label-mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;

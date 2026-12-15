@@ -84,6 +84,8 @@ export default async function Home() {
               incomeSchedule={picture.incomeSchedule}
               monthlyAvgSpend={picture.burnRate}
               hasSpendingData={picture.hasSpendingData}
+              updatedAt="today"
+              sample
             />
           </section>
         )}

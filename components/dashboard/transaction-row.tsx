@@ -60,7 +60,7 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
           <span className="truncate">{secondary}</span>
           {badge && (
             <span
-              className="inline-flex shrink-0 items-center gap-1 border border-[var(--color-border-strong)] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-[var(--color-foreground-muted)]"
+              className="inline-flex shrink-0 items-center gap-1 border border-[var(--color-border-strong)] px-1.5 py-0.5 font-mono text-xs font-medium uppercase tracking-wide text-[var(--color-foreground-muted)]"
               title={`Repeats ${badge.toLowerCase()} — counted every month toward your runway`}
             >
               <Repeat size={9} aria-hidden />
@@ -74,7 +74,7 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
         <p className="font-mono font-semibold tabular-nums text-[var(--color-foreground)]">
           {formatCurrency(Number(t.amount))}
         </p>
-        <p className="font-mono text-[11px] tabular-nums text-[var(--color-foreground-muted)]">
+        <p className="font-mono text-xs tabular-nums text-[var(--color-foreground-muted)]">
           {dateLabel}
         </p>
       </div>

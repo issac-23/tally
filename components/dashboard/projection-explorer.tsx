@@ -238,7 +238,7 @@ export function ProjectionExplorer({
                 type="button"
                 aria-pressed={horizon === months}
                 onClick={() => setHorizon(months)}
-                className={`touch-target inline-flex h-8 min-w-11 items-center justify-center rounded px-2 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${
+                className={`touch-target inline-flex h-8 min-w-11 items-center justify-center rounded px-2 font-mono text-xs uppercase tracking-[0.08em] transition-colors ${
                   horizon === months
                     ? "bg-[var(--color-foreground)] text-[var(--color-background)]"
                     : "text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)]"

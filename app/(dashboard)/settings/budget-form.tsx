@@ -66,7 +66,7 @@ function BudgetRowForm({ row }: { row: BudgetRow }) {
             <CategoryIcon name={row.icon} size={14} />
           </span>
           <span className="min-w-0 flex-1 truncate">{row.name}</span>
-          <span className="shrink-0 font-mono text-[11px] font-normal tabular-nums text-[var(--color-foreground-muted)]">
+          <span className="shrink-0 font-mono text-xs font-normal tabular-nums text-[var(--color-foreground-muted)]">
             {row.amount === null
               ? "No budget"
               : `Budget ${formatCurrency(row.amount)} a month`}
