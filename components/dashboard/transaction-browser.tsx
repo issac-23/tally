@@ -147,7 +147,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
                 {formatCurrency(group.total)}
               </p>
             </div>
-            <ul className="overflow-hidden border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)]">
+            <ul className="overflow-hidden border border-[var(--color-border-strong)] bg-transparent">
               {group.transactions.map((t, i) => (
                 <li
                   key={t.id}

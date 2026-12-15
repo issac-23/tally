@@ -22,7 +22,7 @@ export function CommittedPanel({ summary }: CommittedPanelProps) {
   const overCommitted = remaining !== null && remaining < 0;
 
   return (
-    <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 sm:p-6">
+    <section className="rounded border border-[var(--color-border)] bg-transparent p-4 sm:p-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 className="font-display text-h1 text-[var(--color-foreground)]">
           Already committed

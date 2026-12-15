@@ -7,7 +7,7 @@ type EmptyPanelProps = {
 };
 
 const SHELL =
-  "rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] text-center";
+  "rounded border border-dashed border-[var(--color-border-strong)] bg-transparent text-center";
 
 /** The dashed empty-state box; callers add their own padding and spacing. */
 export function EmptyPanel({

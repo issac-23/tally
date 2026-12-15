@@ -16,7 +16,7 @@ export function BudgetPanel({ budgets }: { budgets: BudgetUsage[] }) {
   const flagged = budgets.filter((b) => b.level !== "ok").length;
 
   return (
-    <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 sm:p-6">
+    <section className="rounded border border-[var(--color-border)] bg-transparent p-4 sm:p-6">
       <h2 className="mb-4 font-display text-h1 text-[var(--color-foreground)]">
         Monthly budgets
       </h2>

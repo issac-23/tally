@@ -40,7 +40,7 @@ function SkeletonCard({ className }: { className: string }) {
     // logo in every card said "Tally" seven times and nothing about the
     // shape of the page underneath.
     <div
-      className={`rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 ${className}`}
+      className={`rounded border border-[var(--color-border)] bg-transparent p-4 ${className}`}
       aria-hidden
     >
       <div className="space-y-3">

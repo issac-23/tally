@@ -179,7 +179,7 @@ export default async function DashboardPage() {
 
           <Cell index={nextIndex()}>
           {recent.length > 0 ? (
-            <ul className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded overflow-hidden">
+            <ul className="bg-transparent border border-[var(--color-border)] rounded overflow-hidden">
               {recent.map((t, i) => (
                 <li
                   key={t.id}

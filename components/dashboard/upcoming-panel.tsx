@@ -36,7 +36,7 @@ export function UpcomingPanel({ summary }: UpcomingPanelProps) {
   }
 
   return (
-    <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)]">
+    <section className="rounded border border-[var(--color-border)] bg-transparent">
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6 [&::-webkit-details-marker]:hidden">
           <h2 className="font-display text-lg text-[var(--color-foreground)]">
