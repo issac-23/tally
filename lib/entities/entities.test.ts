@@ -25,6 +25,7 @@ function rejecting(error: StoreError): Store {
   const refused = async (): Promise<StoreResult<never>> => ({ ok: false, error });
   return {
     categories: {
+      listVisible: async () => ({ ok: true, value: [] }),
       find: async () => ({
         ok: true,
         value: { id: "cat-food", user_id: null, is_preset: true, name: "Food", icon: "x", color: "#111111" },
@@ -212,6 +213,38 @@ describe("category writes", () => {
     });
     // Postgres' unique index doesn't fold case, so neither does the store.
     expect((await createCategory(store, USER_ID, "pets", "#112233")).ok).toBe(true);
+  });
+
+  it("rejects a name a built-in category already uses, ignoring case and padding", async () => {
+    const store = fixture("empty");
+    const taken = { ok: false, error: "That name is already used by a built-in category." };
+    expect(await createCategory(store, USER_ID, "Groceries", "#112233")).toEqual(taken);
+    expect(await createCategory(store, USER_ID, "groceries", "#112233")).toEqual(taken);
+    expect(await createCategory(store, USER_ID, " Groceries ", "#112233")).toEqual(taken);
+    const list = await store.categories.listVisible();
+    expect(list.ok && list.value.filter((c) => !c.is_preset)).toEqual([]);
+  });
+
+  it("still gives the own-category message for a repeat of a custom name", async () => {
+    const store = fixture("empty");
+    await createCategory(store, USER_ID, "Pets", "#112233");
+    expect(await createCategory(store, USER_ID, "Pets", "#445566")).toEqual({
+      ok: false,
+      error: "You already have a category with that name.",
+    });
+  });
+
+  it("fails safely, adding nothing, when the category read fails", async () => {
+    const add = vi.fn();
+    const store = {
+      categories: {
+        listVisible: async () => ({ ok: false, error: { kind: "failed", cause: new Error("down") } }),
+        add,
+      },
+    } as unknown as Store;
+    const result = await createCategory(store, USER_ID, "Pets", "#112233");
+    expect(result).toEqual({ ok: false, error: GENERIC_ERROR });
+    expect(add).not.toHaveBeenCalled();
   });
 
   it("validates the name and the colour", async () => {

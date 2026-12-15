@@ -5,6 +5,7 @@ import { MAX_CATEGORIES, rowLimitMessage } from "@/lib/utils/limits";
 import { fail, failStore, ok, PAGES, type Store, type WriteResult } from "./write";
 
 const MESSAGES = {
+  builtIn: "That name is already used by a built-in category.",
   duplicate: "You already have a category with that name.",
   rowLimit: rowLimitMessage(MAX_CATEGORIES, "custom categories"),
 };
@@ -17,6 +18,15 @@ export async function createCategory(
 ): Promise<WriteResult> {
   const validated = validateCategoryInput(name, color);
   if (!validated.ok) return fail(validated.error);
+
+  // Uniqueness is per user and presets have no user, so the database lets a
+  // preset's name through; the pickers would then show it twice.
+  const visible = await store.categories.listVisible();
+  if (!visible.ok) return failStore("createCategory", visible.error);
+  const wanted = validated.fields.name.toLowerCase();
+  if (visible.value.some((c) => c.is_preset && c.name.trim().toLowerCase() === wanted)) {
+    return fail(MESSAGES.builtIn);
+  }
 
   const added = await store.categories.add(userId, validated.fields);
   if (!added.ok) return failStore("createCategory", added.error, MESSAGES);
