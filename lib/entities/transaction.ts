@@ -180,28 +180,30 @@ async function applySeriesChange(store: Store, userId: string, change: SeriesCha
 /**
  * Rows were just added in one go to the stopped series each of `was` stood
  * for: carry every stop onto its series' new head, reading the rows once.
- * Returns the row holding each stop afterwards. The rows themselves saved, so
- * a failure here is logged rather than reported.
+ * Returns the row holding each stop afterwards, and whether any carry failed.
+ * The rows themselves saved, so a failure here is logged; the caller reports it.
  */
 export async function carryStops(
   store: Store,
   userId: string,
   was: TransactionRecord[]
-): Promise<TransactionRecord[]> {
+): Promise<{ holders: TransactionRecord[]; failed: boolean }> {
   const series = await store.transactions.listRecurring();
   if (!series.ok) {
     logIfFailed("carryStops", series);
-    return was;
+    return { holders: was, failed: true };
   }
   const holders: TransactionRecord[] = [];
+  let failed = false;
   for (const row of was) {
     const writes = seriesWrites(series.value, { kind: "create", was: row });
     const done = await applyEnds(store, userId, writes);
     logIfFailed("carryStops", done);
+    if (!done.ok || !done.value) failed = true;
     const to = done.ok && done.value && writes.length ? series.value.find((t) => t.id === writes[0].id) : undefined;
     holders.push(to ? { ...to, ends_on: writes[0].day } : row);
   }
-  return holders;
+  return { holders, failed };
 }
 
 /**

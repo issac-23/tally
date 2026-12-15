@@ -170,6 +170,8 @@ function Body({
             Added {result.added}, skipped {result.duplicates}{" "}
             {result.duplicates === 1 ? "duplicate" : "duplicates"},{" "}
             {result.rejected.length} rejected.
+            {result.carryFailed &&
+              " A repeating charge that was stopped may need its stop checked."}
           </p>
         ) : (
           <p role="alert" className="text-sm text-[var(--color-danger,#b91c1c)]">
