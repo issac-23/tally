@@ -32,7 +32,7 @@ export function RepeatControl({ id, endedOn }: RepeatControlProps) {
   }
 
   return (
-    <div className="space-y-2 border-t border-[var(--color-border)] pt-5">
+    <div className="space-y-2 border-t border-[var(--color-border-strong)] pt-5">
       {endedOn ? (
         <>
           <p className="text-sm text-[var(--color-foreground-muted)]">
@@ -43,7 +43,7 @@ export function RepeatControl({ id, endedOn }: RepeatControlProps) {
             type="button"
             onClick={() => run(resumeRecurring)}
             disabled={pending}
-            className="text-sm font-medium text-[var(--color-brand)] hover:underline disabled:opacity-60"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-brand)] hover:underline disabled:text-[var(--color-foreground-subtle)] disabled:no-underline"
           >
             {pending ? "Resuming…" : "Count it again"}
           </button>
@@ -58,14 +58,14 @@ export function RepeatControl({ id, endedOn }: RepeatControlProps) {
             type="button"
             onClick={() => run(stopRecurring)}
             disabled={pending}
-            className="text-sm font-medium text-[var(--color-status-red)] hover:underline disabled:opacity-60"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-status-red)] hover:underline disabled:text-[var(--color-foreground-subtle)] disabled:no-underline"
           >
             {pending ? "Stopping…" : "Stop repeating"}
           </button>
         </>
       )}
       {error && (
-        <p role="alert" className="text-sm text-[var(--color-status-red)]">
+        <p role="alert" className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1.5 text-sm font-medium text-[var(--color-status-red)]">
           {error}
         </p>
       )}

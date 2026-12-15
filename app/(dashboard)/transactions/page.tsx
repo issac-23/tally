@@ -23,6 +23,7 @@ export default async function TransactionsPage() {
         {/* Title + add */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1.5">
+            <p className="label-mono label-bracket">Ledger</p>
             <h1 className="text-display font-display tracking-tight text-[var(--color-foreground)]">
               Transactions
             </h1>
@@ -50,7 +51,7 @@ export default async function TransactionsPage() {
 
 function EmptyState() {
   return (
-    <div className="bg-[var(--color-surface-raised)] border border-dashed border-[var(--color-border-strong)] rounded p-8 text-center space-y-3 sm:p-12">
+    <div className="bg-[var(--color-surface-raised)] border border-dashed border-[var(--color-border-strong)] p-8 text-center space-y-3 sm:p-12">
       <Inbox
         size={32}
         className="mx-auto text-[var(--color-foreground-subtle)]"

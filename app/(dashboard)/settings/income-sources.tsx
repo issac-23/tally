@@ -29,7 +29,7 @@ interface IncomeSourcesProps {
 }
 
 const FIELD_CLASS =
-  "w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]";
+  "min-h-11 w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]";
 
 export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
   const [adding, setAdding] = useState(false);
@@ -44,10 +44,10 @@ export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
             ))}
           </ul>
           <p className="flex items-baseline justify-between border-t border-[var(--color-border)] pt-3 text-sm">
-            <span className="text-[var(--color-foreground-muted)]">
+            <span className="label-mono">
               Coming in this month
             </span>
-            <span className="font-semibold tabular-nums text-[var(--color-foreground)]">
+            <span className="font-mono font-semibold tabular-nums text-[var(--color-foreground)]">
               {formatCurrency(monthlyTotal)}/mo
             </span>
           </p>
@@ -99,7 +99,7 @@ function SourceRow({ source }: { source: IncomeSource }) {
         </p>
       </div>
 
-      <p className="shrink-0 text-sm font-semibold tabular-nums text-[var(--color-foreground)]">
+      <p className="shrink-0 text-right font-mono text-sm font-semibold tabular-nums text-[var(--color-foreground)]">
         {formatCurrency(monthly)}
         <span className="font-normal text-[var(--color-foreground-muted)]">/mo</span>
       </p>
@@ -113,7 +113,7 @@ function SourceRow({ source }: { source: IncomeSource }) {
           })
         }
         aria-label={`Remove ${source.name}`}
-        className="shrink-0 rounded p-1.5 text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-status-red-bg)] hover:text-[var(--color-status-red)] disabled:opacity-50"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-status-red-bg)] hover:text-[var(--color-status-red)] disabled:text-[var(--color-foreground-subtle)]"
       >
         <X size={15} aria-hidden />
       </button>
@@ -169,11 +169,11 @@ function AddForm({ onDone }: { onDone: () => void }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-3 rounded border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+      className="space-y-3 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-4"
     >
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1.5">
-          <span className="block text-xs font-medium text-[var(--color-foreground)]">
+          <span className="label-mono block">
             Name
           </span>
           <input
@@ -189,7 +189,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
         </label>
 
         <label className="space-y-1.5">
-          <span className="block text-xs font-medium text-[var(--color-foreground)]">
+          <span className="label-mono block">
             Amount
           </span>
           <input
@@ -211,7 +211,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
 
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1.5">
-          <span className="block text-xs font-medium text-[var(--color-foreground)]">
+          <span className="label-mono block">
             How often
           </span>
           <select
@@ -228,7 +228,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
         </label>
 
         <label className="space-y-1.5">
-          <span className="block text-xs font-medium text-[var(--color-foreground)]">
+          <span className="label-mono block">
             Until{" "}
             <span className="font-normal text-[var(--color-foreground-muted)]">
               (optional)
@@ -244,7 +244,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
       </div>
 
       <label className="block space-y-1.5">
-        <span className="block text-xs font-medium text-[var(--color-foreground)]">
+        <span className="label-mono block">
           Pay day{" "}
           <span className="font-normal text-[var(--color-foreground-muted)]">
             (optional)
@@ -277,21 +277,21 @@ function AddForm({ onDone }: { onDone: () => void }) {
           ref={shakeRef}
           type="submit"
           disabled={submitting || !name.trim() || !amount}
-          className="btn-primary t-input flex-1 px-4 py-2 text-sm"
+          className="btn-primary t-input min-h-11 flex-1 px-4 py-2 text-sm"
         >
           {submitting ? "Saving…" : "Add income"}
         </button>
         <button
           type="button"
           onClick={onDone}
-          className="rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)]"
+          className="min-h-11 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 font-mono text-xs font-medium uppercase tracking-wider text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)]"
         >
           Cancel
         </button>
       </div>
 
       {error && (
-        <p className="text-xs text-[var(--color-status-red)]">{error}</p>
+        <p className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>
       )}
     </form>
   );
