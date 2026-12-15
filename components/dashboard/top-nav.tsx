@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/ui/logo";
 import { SignOutButton } from "@/components/ui/sign-out-button";
-import { ThemeControl } from "@/components/ui/theme-control";
 import { NavTabs } from "@/components/dashboard/nav-tabs";
 import { isActiveRoute } from "@/lib/utils/nav";
 
@@ -33,7 +32,6 @@ export function TopNav({ demo = false }: { demo?: boolean }) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-            <ThemeControl />
             <SignOutButton demo={demo} />
           </div>
         </div>

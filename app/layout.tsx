@@ -51,9 +51,8 @@ const barlowCondensed = localFont({
   ],
 });
 
-// Runs before first paint so a saved Light or Dark choice never flashes the
-// other theme. "System" stores nothing and is left to the media query.
-const themeScript = `try{var t=localStorage.getItem("tally-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+// One-time cleanup of the old theme choice; light is the only theme now.
+const themeCleanup = `try{localStorage.removeItem("tally-theme")}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "Tally — Personal Finance Tracker",
@@ -69,12 +68,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      // The theme script sets data-theme before React hydrates.
-      suppressHydrationWarning
       className={`${barlow.variable} ${barlowCondensed.variable} h-full`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeCleanup }} />
       </head>
       <body className="min-h-full flex flex-col bg-[var(--color-background)] text-[var(--color-foreground)]">
         {children}
