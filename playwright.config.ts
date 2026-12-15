@@ -1,12 +1,14 @@
 import { defineConfig } from "@playwright/test";
 
-// Production build + start on 3110 (a dev server compiles per route and times tests out) (see e2e/chart.spec.ts). The demo never builds a
-// Supabase client, so placeholder env is enough to boot.
+// Production build + start on 3110: a dev server compiles per route and
+// times tests out. The demo never builds a Supabase client, so placeholder
+// env is enough to boot.
 const PORT = 3110;
 
 export default defineConfig({
   testDir: "e2e",
   workers: 1,
+  timeout: 60_000,
   reporter: "list",
   outputDir: "test-results",
   use: { baseURL: `http://localhost:${PORT}` },

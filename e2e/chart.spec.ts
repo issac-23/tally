@@ -35,14 +35,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 
 const seen: Record<string, unknown> = {};
 
-test.beforeEach(async ({ context, page }) => {
+test.beforeEach(async ({ context, page, baseURL }) => {
   await context.addCookies([
-    { name: "tally_demo", value: "1", url: "http://localhost:3110" },
+    { name: "tally_demo", value: "1", url: baseURL! },
   ]);
-  await page.goto("/dashboard");
+  await page.goto("/dashboard", { waitUntil: "networkidle" }); // hydrated before clicks
 });
 
 test.afterAll(() => {
+  // Only a full green run may replace the committed artifact.
+  if (Object.keys(seen).length < 5) return;
   mkdirSync("e2e-artifacts", { recursive: true });
   writeFileSync(
     "e2e-artifacts/chart-pen-range-light.json",
@@ -143,7 +145,7 @@ test.describe("light only", () => {
     ).toHaveCount(0);
 
     const state = await page.evaluate(() => ({
-      htmlClass: document.documentElement.className,
+      htmlClass: document.documentElement.className, // hashed names, not recorded
       dataTheme: document.documentElement.getAttribute("data-theme"),
       colorScheme: getComputedStyle(document.documentElement).colorScheme,
       background: getComputedStyle(document.body).backgroundColor,
@@ -154,7 +156,9 @@ test.describe("light only", () => {
     expect(state.colorScheme).toBe("light");
     expect(state.background).toBe("rgb(230, 236, 228)"); // paper, not ink
     expect(state.saved).toBeNull(); // leftover value is cleaned up
-    seen.lightOnly = state;
+    const { htmlClass: _omit, ...stable } = state;
+    void _omit;
+    seen.lightOnly = stable;
     await page.screenshot({
       path: "e2e-artifacts/chart-pen-range-light.png",
       fullPage: true,
