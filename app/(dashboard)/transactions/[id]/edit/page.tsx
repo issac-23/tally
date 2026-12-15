@@ -5,6 +5,7 @@ import { today as todayIn } from "@/lib/utils/calendar";
 import { recurrenceOption, stoppedOn } from "@/lib/utils/recurrence";
 import { seriesHead } from "@/lib/entities/series";
 import { RepeatControl } from "@/components/forms/repeat-control";
+import { isUuid } from "@/lib/utils/input";
 import { orThrow } from "@/lib/store/types";
 import { ExpenseForm } from "@/components/forms/expense-form";
 
@@ -14,6 +15,11 @@ export default async function EditTransactionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  // Postgres throws on a non-uuid id, which would show the load-error page.
+  // Dev fixtures and the demo store use their own readable ids.
+  if (!isUuid(id) && !/^(fx|demo)-/.test(id)) {
+    notFound();
+  }
 
   const session = await requireSession();
   const { user, store } = session;
@@ -70,6 +76,7 @@ export default async function EditTransactionPage({
           <ExpenseForm
             categories={categories}
             transaction={transaction}
+            today={today}
           />
           {standsForSeries && <RepeatControl id={transaction.id} endedOn={endedOn} />}
         </div>

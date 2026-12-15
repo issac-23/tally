@@ -22,3 +22,8 @@ export function isIsoDate(value: unknown): value is string {
     parsed.toISOString().slice(0, 10) === value
   );
 }
+
+/** Postgres rejects anything else for a uuid column, so it can't name a row. */
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
