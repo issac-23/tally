@@ -17,6 +17,7 @@ import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { MAX_INCOME_NAME_LENGTH } from "@/lib/utils/limits";
 import { recurrenceLabel } from "@/lib/utils/recurrence";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 interface IncomeSourcesProps {
   sources: IncomeSource[];
@@ -54,7 +55,7 @@ export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
           </p>
         </>
       ) : (
-        <div className="rounded border border-dashed border-[var(--color-border-strong)] p-6 text-center">
+        <EmptyPanel className="p-6">
           <Wallet
             size={24}
             className="mx-auto text-[var(--color-foreground-subtle)]"
@@ -64,7 +65,7 @@ export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
             No income yet. Without it, Tally assumes everything you spend comes
             out of savings.
           </p>
-        </div>
+        </EmptyPanel>
       )}
 
       {adding ? (

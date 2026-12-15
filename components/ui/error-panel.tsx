@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { EmptyPanel } from "./empty-panel";
 
 interface ErrorPanelProps {
   title: string;
@@ -29,7 +30,7 @@ export function ErrorPanel({
   digest,
 }: ErrorPanelProps) {
   return (
-    <div className="mx-auto max-w-sm space-y-4 rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-8 text-center">
+    <EmptyPanel className="mx-auto max-w-sm space-y-4 p-8">
       <AlertTriangle
         size={32}
         className="mx-auto text-[var(--color-status-red)]"
@@ -47,6 +48,6 @@ export function ErrorPanel({
           {digest}
         </p>
       )}
-    </div>
+    </EmptyPanel>
   );
 }

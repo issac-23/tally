@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 /**
  * Editing an expense is the first route with an id in it, so it's the first
@@ -10,7 +11,7 @@ import { SearchX } from "lucide-react";
 export default function DashboardNotFound() {
   return (
     <main className="px-6 py-20">
-      <div className="mx-auto max-w-sm space-y-4 rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-8 text-center">
+      <EmptyPanel className="mx-auto max-w-sm space-y-4 p-8">
         <SearchX
           size={32}
           className="mx-auto text-[var(--color-foreground-subtle)]"
@@ -25,7 +26,7 @@ export default function DashboardNotFound() {
         <Link href="/transactions" className="btn-primary mt-2 px-4 py-2 text-sm">
           Back to transactions
         </Link>
-      </div>
+      </EmptyPanel>
     </main>
   );
 }

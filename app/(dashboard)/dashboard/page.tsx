@@ -12,6 +12,7 @@ import { UpcomingPanel } from "@/components/dashboard/upcoming-panel";
 import { TransactionRow } from "@/components/dashboard/transaction-row";
 import { formatCurrency } from "@/lib/utils/format";
 import { loadFinancialPicture } from "@/lib/finance/financial-picture";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 export default async function DashboardPage() {
   const session = await resolveSession();
@@ -194,7 +195,7 @@ export default async function DashboardPage() {
               ))}
             </ul>
           ) : (
-            <div className="bg-[var(--color-surface-raised)] border border-dashed border-[var(--color-border-strong)] rounded p-8 text-center space-y-2">
+            <EmptyPanel className="p-8 space-y-2">
               <Inbox
                 size={28}
                 className="mx-auto text-[var(--color-foreground-subtle)]"
@@ -203,7 +204,7 @@ export default async function DashboardPage() {
               <p className="text-sm text-[var(--color-foreground-muted)]">
                 No transactions yet. Log your first one to get started.
               </p>
-            </div>
+            </EmptyPanel>
           )}
           </Cell>
         </section>

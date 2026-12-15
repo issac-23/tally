@@ -3,6 +3,7 @@ import type { UpcomingSummary } from "@/lib/utils/upcoming";
 import { formatDayKey } from "@/lib/utils/calendar";
 import { formatCurrency } from "@/lib/utils/format";
 import { CategoryIcon } from "@/components/ui/category-icon";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 interface UpcomingPanelProps {
   summary: UpcomingSummary;
@@ -18,7 +19,7 @@ export function UpcomingPanel({ summary }: UpcomingPanelProps) {
 
   if (items.length === 0) {
     return (
-      <section className="flex items-center gap-3 rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-3">
+      <EmptyPanel as="section" className="flex items-center gap-3 px-4 py-3">
         <CalendarClock
           size={18}
           className="shrink-0 text-[var(--color-foreground-subtle)]"
@@ -30,7 +31,7 @@ export function UpcomingPanel({ summary }: UpcomingPanelProps) {
         <p className="text-sm text-[var(--color-foreground-muted)]">
           Nothing recurring is due.
         </p>
-      </section>
+      </EmptyPanel>
     );
   }
 

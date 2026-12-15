@@ -16,6 +16,7 @@ import {
   type TransactionFilter,
 } from "@/lib/utils/transaction-filter";
 import { limitGroups, PAGE_SIZE } from "@/lib/utils/transaction-paging";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 interface TransactionBrowserProps {
   transactions: TransactionRowData[];
@@ -184,7 +185,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
  */
 function NoMatches({ onClear }: { onClear: () => void }) {
   return (
-    <div className="border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-8 text-center">
+    <EmptyPanel className="p-8">
       <SearchX
         size={28}
         className="mx-auto text-[var(--color-foreground-subtle)]"
@@ -203,6 +204,6 @@ function NoMatches({ onClear }: { onClear: () => void }) {
       >
         Clear filters
       </button>
-    </div>
+    </EmptyPanel>
   );
 }

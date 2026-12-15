@@ -3,6 +3,7 @@ import { Repeat } from "lucide-react";
 import type { CommitmentSummary } from "@/lib/utils/commitments";
 import { formatCurrency } from "@/lib/utils/format";
 import { CategoryIcon } from "@/components/ui/category-icon";
+import { EmptyPanel } from "@/components/ui/empty-panel";
 
 interface CommittedPanelProps {
   summary: CommitmentSummary;
@@ -130,7 +131,7 @@ export function CommittedPanel({ summary }: CommittedPanelProps) {
 
 function EmptyState() {
   return (
-    <section className="rounded border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-6 text-center sm:p-8">
+    <EmptyPanel as="section" className="p-6 sm:p-8">
       <Repeat
         size={28}
         className="mx-auto text-[var(--color-foreground-subtle)]"
@@ -149,6 +150,6 @@ function EmptyState() {
       >
         Log a recurring expense
       </Link>
-    </section>
+    </EmptyPanel>
   );
 }
