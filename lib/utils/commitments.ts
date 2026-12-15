@@ -15,6 +15,7 @@ import {
   recurrenceBadge,
   recurringSeries,
   seriesKey,
+  sumMonthly,
   type Recurrence,
 } from "./recurrence";
 
@@ -66,7 +67,8 @@ export function commitmentBreakdown(
 ): CommitmentSummary {
   // recurringSeries collapses twelve months of logged rent into the one
   // commitment it actually represents, newest row winning.
-  const commitments = recurringSeries(rows, asOf)
+  const series = recurringSeries(rows, asOf);
+  const commitments = series
     .map((row) => {
       const recurrence = (row.recurrence ?? "once") as Recurrence;
       return {
@@ -83,7 +85,7 @@ export function commitmentBreakdown(
     // Biggest commitment first: the list is read to find what to cut.
     .sort((a, b) => b.monthly - a.monthly);
 
-  const total = commitments.reduce((sum, c) => sum + c.monthly, 0);
+  const total = sumMonthly(series);
   const salary = Number(monthlySalary);
   const known = Number.isFinite(salary) && salary > 0;
 
