@@ -42,7 +42,8 @@ export function CategoryForm({ categories }: CategoryFormProps) {
     let result: { error?: string };
     try {
       result = await createCategory(name, color);
-    } catch {
+    } catch (err) {
+      console.error(err);
       result = { error: GENERIC_ERROR };
     }
 
@@ -178,7 +179,8 @@ function CategoryRow({ category }: { category: CustomCategory }) {
       let result: { error?: string };
       try {
         result = await deleteCategory(category.id);
-      } catch {
+      } catch (err) {
+        console.error(err);
         result = { error: GENERIC_ERROR };
       }
       if (result.error) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
 import { completeOnboarding } from "./actions";
 
@@ -19,11 +20,15 @@ export function OnboardingForm({ initialSavings = 0 }: OnboardingFormProps) {
     setError(null);
     setSubmitting(true);
 
-    // A rejected call (offline, 500) lands here too; a redirect does not throw.
+    // A rejected call (offline, 500) lands here too.
     let result: { error?: string } | undefined;
     try {
       result = await completeOnboarding(Number(savings), Number(salary));
-    } catch {
+    } catch (err) {
+      // On success the action's redirect() rejects here; the router is
+      // already navigating, so stay disabled rather than show an error.
+      if (isRedirectError(err)) return;
+      console.error(err);
       result = { error: GENERIC_ERROR };
     }
 

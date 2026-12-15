@@ -44,14 +44,15 @@ export function DeleteTransactionButton({ id, label }: DeleteTransactionButtonPr
           setError(result.error);
           setConfirming(false);
         }
-      } catch {
+      } catch (err) {
+        console.error(err);
         setError(GENERIC_ERROR);
         setConfirming(false);
       }
     });
   }
 
-  const alert = error && (
+  const errorText = error && (
     <span role="alert" className="max-w-32 text-xs font-medium text-[var(--color-status-red)]">
       {error}
     </span>
@@ -76,7 +77,7 @@ export function DeleteTransactionButton({ id, label }: DeleteTransactionButtonPr
 
   return (
     <>
-    {alert}
+    {errorText}
     <button
       type="button"
       onClick={handleClick}

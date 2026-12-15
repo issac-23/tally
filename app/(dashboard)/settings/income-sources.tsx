@@ -120,7 +120,8 @@ function SourceRow({ source }: { source: IncomeSource }) {
             try {
               const result = await deleteIncomeSource(source.id);
               if (result?.error) setError(result.error);
-            } catch {
+            } catch (err) {
+              console.error(err);
               setError(GENERIC_ERROR);
             }
           })

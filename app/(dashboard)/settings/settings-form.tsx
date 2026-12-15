@@ -37,7 +37,8 @@ export function SettingsForm({ initialSavings }: SettingsFormProps) {
     let result: { error?: string };
     try {
       result = await updateProfile(Number(savings));
-    } catch {
+    } catch (err) {
+      console.error(err);
       result = { error: GENERIC_ERROR };
     }
 
