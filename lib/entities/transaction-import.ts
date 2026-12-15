@@ -8,14 +8,14 @@
  *
  * Rows go in, in file order, as inserts of up to IMPORT_CHUNK_SIZE rows each,
  * so a full file is a handful of round trips rather than thousands. A chunk is
- * one insert: all of it is saved or none. A row logged into a stopped series
- * still goes in alone through createTransaction, which carries the stop onto
- * it. When a write fails the import stops there and says how far it got,
+ * one insert: all of it is saved or none. After a chunk that logged rows into
+ * a stopped series, the stop moves onto the series' newest row, once per
+ * series. When a write fails the import stops there and says how far it got,
  * rather than hiding a half-finished import. Running the same file again
  * finishes the job: rows that made it in are skipped as duplicates.
  */
 
-import type { StoreError } from "@/lib/store/types";
+import type { StoreError, TransactionRecord } from "@/lib/store/types";
 import { latestDayOnEarth } from "@/lib/utils/calendar";
 import { seriesKey } from "@/lib/utils/recurrence";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
@@ -29,7 +29,8 @@ import {
   type TransactionFields,
 } from "@/lib/utils/transaction-input";
 import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
-import { createTransaction } from "./transaction";
+import { seriesHead } from "./series";
+import { carryStops } from "./transaction";
 import { failStore, type Store } from "./write";
 
 /** Rows per insert. A full file (MAX_IMPORT_ROWS) is four of them. */
@@ -63,14 +64,23 @@ export interface ImportResult {
   error?: string;
 }
 
-/** What makes two expenses the same one, as the issue defines it. */
+/** What makes two expenses the same one; merchant is matched as seriesKey matches it. */
 function sameExpenseKey(t: {
   date: string;
   amount: number;
   category_id: string | null;
   description: string | null;
+  merchant: string | null;
+  recurrence: string | null;
 }): string {
-  return JSON.stringify([t.date, t.amount.toFixed(2), t.category_id, t.description ?? ""]);
+  return JSON.stringify([
+    t.date,
+    t.amount.toFixed(2),
+    t.category_id,
+    t.description ?? "",
+    (t.merchant ?? "").trim().toLowerCase(),
+    t.recurrence ?? "once",
+  ]);
 }
 
 /** A failed read as a message; failStore logs what the user shouldn't see. */
@@ -181,19 +191,19 @@ export async function importTransactions(
     checked.add(row.category_id);
   }
 
-  // Only a series with a stop on it needs createTransaction's extra work. A
-  // failed read sends every recurring row that way, as createTransaction
-  // would cope with it.
+  // The row holding each stopped series' stop, by series. A failed read
+  // leaves stops where they are, as createTransaction does.
   const recurring = await store.transactions.listRecurring();
-  const stopped = recurring.ok
-    ? new Set(recurring.value.filter((t) => t.ends_on).map(seriesKey))
-    : null;
+  if (!recurring.ok) failStore("importTransactions series", recurring.error);
+  const series = recurring.ok ? recurring.value : [];
+  const stops = new Map<string, TransactionRecord>();
+  for (const t of series) {
+    // An end date left on an older row isn't the series' stop.
+    if (t.ends_on && seriesHead(series, t)?.id === t.id) stops.set(seriesKey(t), t);
+  }
 
-  let pending: ImportPreviewRow[] = [];
-  const flush = async (): Promise<ImportResult | null> => {
-    if (pending.length === 0) return null;
-    const chunk = pending;
-    pending = [];
+  for (let i = 0; i < toAdd.length; i += IMPORT_CHUNK_SIZE) {
+    const chunk = toAdd.slice(i, i + IMPORT_CHUNK_SIZE);
     const result = await store.transactions.addMany(userId, chunk.map(fieldsOf));
     if (!result.ok) {
       const failed = failStore("importTransactions", result.error, {
@@ -202,28 +212,16 @@ export async function importTransactions(
       return stop(chunk[0].line, failed.ok ? GENERIC_ERROR : failed.error);
     }
     added += chunk.length;
-    return null;
-  };
 
-  for (const row of toAdd) {
-    const alone =
-      row.recurrence !== "once" && (stopped === null || stopped.has(seriesKey(row)));
-    if (!alone) {
-      pending.push(row);
-      if (pending.length === IMPORT_CHUNK_SIZE) {
-        const failed = await flush();
-        if (failed) return failed;
-      }
-      continue;
+    // Carry after every chunk, so an import cut short leaves no series looking
+    // resumed: a re-run skips these rows as duplicates and wouldn't carry it.
+    const touched = [...new Set(chunk.map(seriesKey))].filter((key) => stops.has(key));
+    if (touched.length > 0) {
+      const held = await carryStops(store, userId, touched.map((key) => stops.get(key)!));
+      touched.forEach((key, n) => stops.set(key, held[n]));
     }
-    // Rows before it go in first, so the file's order holds.
-    const failed = await flush();
-    if (failed) return failed;
-    const result = await createTransaction(store, userId, fieldsOf(row));
-    if (!result.ok) return stop(row.line, result.error);
-    added++;
   }
-  return (await flush()) ?? { ok: true, added, duplicates, rejected };
+  return { ok: true, added, duplicates, rejected };
 }
 
 /** The row as the store takes it, without the preview's extras. */

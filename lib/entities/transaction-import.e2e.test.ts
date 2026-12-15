@@ -207,6 +207,26 @@ describe("export then import", () => {
     expect(rerun).toMatchObject({ ok: true, added: 10, duplicates: 0 });
     expect(shape(await all(target))).toEqual(shape(original));
   });
+
+  // Issue #205: two rows alike but for merchant or recurrence aren't the same expense.
+  it("tells rows apart by merchant and recurrence, matching merchants loosely", async () => {
+    const target = store(TARGET_CATEGORIES, [
+      row({ date: "2024-03-01", amount: 5, category_id: "food", merchant: "B" }),
+      row({ date: "2024-03-01", amount: 9, category_id: "food", merchant: "Gym" }),
+    ]);
+    const file = csv(
+      "2024-03-01,5.00,Food,A,,once",
+      "2024-03-01,5.00,Food,B,,once",
+      // The stored Gym row is a one-off; a monthly one is a different expense.
+      "2024-03-01,9.00,Food,Gym,,monthly",
+      "2024-03-01,9.00,Food, gym ,,once"
+    );
+
+    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 2, duplicates: 2, rejected: [] });
+    const merchants = (await all(target)).map((t) => `${t.merchant}/${t.recurrence}`).sort();
+    expect(merchants).toEqual(["A/once", "B/once", "Gym/monthly", "Gym/once"]);
+    expect(await importTransactions(target, USER, file)).toMatchObject({ ok: true, added: 0, duplicates: 4 });
+  });
 });
 
 /** The store, with every call to it counted by name, and faults on demand. */
@@ -328,9 +348,9 @@ describe("a large import", () => {
       duplicates: 0,
       rejected: [],
     });
-    // The rows either side of it are batched; the series row goes in alone.
-    expect(calls["transactions.addMany"]).toBe(2);
-    expect(calls["transactions.add"]).toBe(1);
+    // The series row is batched with the rows either side of it (issue #204).
+    expect(calls["transactions.addMany"]).toBe(1);
+    expect(calls["transactions.add"]).toBeUndefined();
 
     // The same rows through createTransaction one by one, as the import used to.
     const expected = store(TARGET_CATEGORIES, stoppedRent());
@@ -353,6 +373,55 @@ describe("a large import", () => {
       { description: "before", amount: 1, ends_on: null },
       { description: null, amount: 1800, ends_on: null },
     ]);
+  });
+
+  // Issue #204: a stopped subscription's whole history used to go in a row at a time.
+  it("batches a full file of rows joining a stopped series, leaving one stop on its newest row", async () => {
+    const day = (i: number) => new Date(Date.UTC(2019, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
+    const target = store(TARGET_CATEGORIES, [
+      { ...row({ date: "2018-12-01", amount: 9, category_id: "home", merchant: "Gym", recurrence: "monthly" }), ends_on: "2025-01-01" },
+    ]);
+    const file = csv(
+      ...Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => `${day(i)},${(i + 1).toFixed(2)},Housing,Gym,,monthly`)
+    );
+    const { store: spied, calls, total } = counted(target);
+
+    expect(await importTransactions(spied, USER, file)).toEqual({
+      ok: true,
+      added: MAX_IMPORT_ROWS,
+      duplicates: 0,
+      rejected: [],
+    });
+    expect(calls["transactions.addMany"]).toBe(4);
+    expect(calls["transactions.add"]).toBeUndefined();
+    expect(total()).toBeLessThanOrEqual(30);
+
+    const stops = (await all(target)).filter((t) => t.ends_on);
+    expect(stops.map((t) => [t.date, t.ends_on])).toEqual([[day(MAX_IMPORT_ROWS - 1), "2025-01-01"]]);
+  });
+
+  it("carries the stop for the chunks that went in when a later chunk fails", async () => {
+    const target = store(TARGET_CATEGORIES, [
+      { ...row({ date: "2018-12-01", amount: 9, category_id: "home", merchant: "Gym", recurrence: "monthly" }), ends_on: "2025-01-01" },
+    ]);
+    const file = csv(
+      ...Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => `2024-03-01,${(i + 1).toFixed(2)},Housing,Gym,,monthly`)
+    );
+    const { store: flaky } = counted(target, { addMany: (call) => call === 2 });
+
+    const partial = await importTransactions(flaky, USER, file);
+    expect(partial).toMatchObject({ ok: false, added: IMPORT_CHUNK_SIZE, stoppedAt: IMPORT_CHUNK_SIZE + 2 });
+    expect(partial.error).toContain("Importing the same file again is safe");
+    const stops = (await all(target)).filter((t) => t.ends_on);
+    expect(stops).toHaveLength(1);
+    expect(stops[0].date).toBe("2024-03-01");
+
+    expect(await importTransactions(target, USER, file)).toMatchObject({
+      ok: true,
+      added: MAX_IMPORT_ROWS - IMPORT_CHUNK_SIZE,
+      duplicates: IMPORT_CHUNK_SIZE,
+    });
+    expect((await all(target)).filter((t) => t.ends_on)).toHaveLength(1);
   });
 });
 
