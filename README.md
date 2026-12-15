@@ -34,7 +34,8 @@ app-layer filtering.
 - **Auth:** Supabase Auth with Google OAuth
 - **Database:** Supabase Postgres with Row Level Security
 - **Charts:** Recharts
-- **Tests:** Vitest, on the core math (runway, projection, aggregations)
+- **Tests:** Vitest for unit tests and the `*.e2e.test.ts` flow tests,
+  Playwright for browser tests in `e2e/`
 - **Deployment:** Vercel
 
 ## Features
@@ -55,7 +56,12 @@ app-layer filtering.
   with a list of progress bars
 - Recurring expenses count as a monthly commitment; stop one when you cancel
   it and it leaves your runway while its history stays
-- Settings page to update savings and salary at any time
+- Income sources (salary and others, each with its pay day) on the
+  settings page, alongside savings
+- Monthly budget per category, with a dashboard warning when a category
+  is near its limit or over it
+- Next-30-days panel listing upcoming recurring charges and income
+- Export transactions to CSV, and import transactions from a CSV file
 - Responsive layout for mobile and desktop
 
 **The demo**
@@ -72,9 +78,7 @@ app-layer filtering.
 
 ## Running locally
 
-You'll need a free Supabase project. The `supabase/migrations/` folder
-has the schema and RLS policies you'll need to run in the Supabase
-SQL editor.
+You'll need a free Supabase project.
 
 ```bash
 git clone https://github.com/issac-23/tally
@@ -82,11 +86,64 @@ cd tally
 npm install
 cp .env.example .env.local
 # Fill in your Supabase URL and anon key
-# Run the SQL files in supabase/migrations/ in your Supabase SQL editor
+# Apply the migrations below in order
 npm run dev
 ```
 
 Then open http://localhost:3000.
+
+### Database migrations
+
+The schema and RLS policies live in `supabase/migrations/`. There is no
+migration runner: apply each file by hand, in the Supabase SQL editor,
+in this order:
+
+1. `001_profiles.sql`
+2. `002_categories.sql`
+3. `003_transactions.sql`
+4. `004_lucide_icons.sql`
+5. `005_recurrence.sql`
+6. `006_income_sources.sql`
+7. `007_heartbeat.sql`
+8. `008_input_limits.sql`
+9. `009_commitment_end.sql`
+10. `010_budgets.sql`
+11. `011_income_pay_day.sql`
+
+### Google sign-in
+
+Sign-in uses Google OAuth through Supabase Auth.
+
+1. In Google Cloud Console, create an OAuth client (Web application) and
+   add `https://<your-project-ref>.supabase.co/auth/v1/callback` as an
+   authorized redirect URI.
+2. In the Supabase dashboard, under Authentication > Providers, enable
+   Google and paste in the client ID and secret.
+3. Under Authentication > URL Configuration, set the Site URL and add
+   `http://localhost:3000/auth/callback` and your production
+   `/auth/callback` URL to the redirect allow list. After sign-in the
+   app exchanges the code at `app/auth/callback/route.ts` and sends the
+   user to `/dashboard`.
+
+### Local fixtures (optional)
+
+Set `TALLY_DEV_FIXTURES=1` in `.env.local` to replace Supabase with
+seeded fake data (`lib/dev/fixtures.ts`), so the signed-in screens open
+without Google sign-in. It is ignored in production builds. Leave it
+unset to use real data.
+
+## Tests
+
+- `npm run test:run`: Vitest unit and flow tests (`**/*.test.ts`).
+- `npm run check`: the same checks CI runs (tests, `tsc --noEmit`, lint,
+  build, and the no-fixtures check).
+- `npm run test:e2e`: Playwright tests in `e2e/`. It builds the app and
+  starts it on port 3110 itself. Run `npx playwright install` once to get
+  the browsers.
+
+The Playwright suite runs locally only. `.github/workflows/ci.yml` does
+not run it. Some tests write output to `e2e-artifacts/`, which is tracked
+in git, so a run can show up as changes there.
 
 ## What I learned
 
