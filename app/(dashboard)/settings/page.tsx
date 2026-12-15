@@ -65,6 +65,7 @@ export default async function SettingsPage() {
     <main className="px-4 py-6 sm:px-6 sm:py-10">
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="space-y-1.5">
+          <p className="label-mono label-bracket">Setup</p>
           <h1 className="text-display font-display tracking-tight text-[var(--color-foreground)]">
             Settings
           </h1>
@@ -75,9 +76,10 @@ export default async function SettingsPage() {
         </div>
 
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6">
-            <div className="mb-5 space-y-1">
-              <h2 className="font-display text-h1 text-[var(--color-foreground)]">
+          <div className="relative border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-5 sm:p-6">
+            <span aria-hidden className="cell-index">01</span>
+            <div className="mb-5 space-y-1.5 border-b border-[var(--color-border)] pb-4">
+              <h2 className="label-mono label-bracket text-[var(--color-foreground)]">
                 Savings
               </h2>
               <p className="text-sm text-[var(--color-foreground-muted)]">
@@ -88,9 +90,10 @@ export default async function SettingsPage() {
             <SettingsForm initialSavings={savings} />
           </div>
 
-          <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6">
-            <div className="mb-5 space-y-1">
-              <h2 className="font-display text-h1 text-[var(--color-foreground)]">
+          <div className="relative border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-5 sm:p-6">
+            <span aria-hidden className="cell-index">02</span>
+            <div className="mb-5 space-y-1.5 border-b border-[var(--color-border)] pb-4">
+              <h2 className="label-mono label-bracket text-[var(--color-foreground)]">
                 Income
               </h2>
               <p className="text-sm text-[var(--color-foreground-muted)]">
@@ -100,9 +103,10 @@ export default async function SettingsPage() {
             <IncomeSources sources={incomeSources} monthlyTotal={incomeTotal} />
           </div>
 
-          <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6">
-            <div className="mb-5 space-y-1">
-              <h2 className="font-display text-h1 text-[var(--color-foreground)]">
+          <div className="relative border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-5 sm:p-6">
+            <span aria-hidden className="cell-index">03</span>
+            <div className="mb-5 space-y-1.5 border-b border-[var(--color-border)] pb-4">
+              <h2 className="label-mono label-bracket text-[var(--color-foreground)]">
                 Custom categories
               </h2>
               <p className="text-sm text-[var(--color-foreground-muted)]">
@@ -113,9 +117,10 @@ export default async function SettingsPage() {
           </div>
 
           {(budgetRows || budgetsUnreadable) && (
-            <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6">
-              <div className="mb-5 space-y-1">
-                <h2 className="font-display text-h1 text-[var(--color-foreground)]">
+            <div className="relative border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] p-5 sm:p-6">
+              <span aria-hidden className="cell-index">04</span>
+              <div className="mb-5 space-y-1.5 border-b border-[var(--color-border)] pb-4">
+                <h2 className="label-mono label-bracket text-[var(--color-foreground)]">
                   Monthly budgets
                 </h2>
                 <p className="text-sm text-[var(--color-foreground-muted)]">
