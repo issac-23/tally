@@ -1,0 +1,40 @@
+{
+  "id": "exit-demo",
+  "name": "Leave the demo to sign in",
+  "goal": "After looking around, leave the sample account and get to the real sign-in.",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewport_only": false,
+  "steps": [
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "dashboard-in-demo"
+    },
+    {
+      "action": "click",
+      "selector": "a[href=\"/demo/exit\"]",
+      "expect_change": {
+        "kind": "navigation",
+        "timeout_ms": 8000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "screenshot",
+      "name": "after-exit"
+    }
+  ],
+  "success_criteria": "The demo cookie is cleared and the landing page with the sign-in button is shown; visiting /dashboard no longer shows demo data.",
+  "context": "cold-start",
+  "non_fakeable_skips": [],
+  "starting_path": "/demo"
+}

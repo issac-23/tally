@@ -1,0 +1,103 @@
+{
+  "id": "browse-transactions",
+  "name": "Find and export past transactions",
+  "goal": "Look through spending history, narrow it to what matters, and export what is on screen.",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewport_only": false,
+  "steps": [
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "click",
+      "selector": "a[href='/transactions']:has-text('Transactions')",
+      "expect_change": {
+        "kind": "navigation",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "transactions-list"
+    },
+    {
+      "action": "type",
+      "selector": "input[aria-label='Search transactions']",
+      "text": "whole"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "screenshot",
+      "name": "search-whole"
+    },
+    {
+      "action": "type",
+      "selector": "input[aria-label='Search transactions']",
+      "text": "zzzxq"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "screenshot",
+      "name": "search-no-match"
+    },
+    {
+      "action": "type",
+      "selector": "input[aria-label='Search transactions']",
+      "text": ""
+    },
+    {
+      "action": "wait",
+      "ms": 600
+    },
+    {
+      "action": "click",
+      "selector": "button[aria-pressed]",
+      "expect_change": {
+        "kind": "dom",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "screenshot",
+      "name": "recurring-filter"
+    },
+    {
+      "action": "click",
+      "selector": "text=Export CSV",
+      "expect_change": {
+        "kind": "any",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "screenshot",
+      "name": "after-export"
+    }
+  ],
+  "success_criteria": "The list narrows live as filters change, the count and total reflect the filtered set, and the export contains only the visible rows.",
+  "context": "returning",
+  "non_fakeable_skips": [],
+  "starting_path": "/demo"
+}
