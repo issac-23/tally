@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { RunwayInfo, RunwayStatus } from "@/types";
 import { formatCurrency } from "@/lib/utils/format";
-import { describeMonths } from "@/lib/utils/calendar";
+import { DAYS_PER_MONTH, describeMonths } from "@/lib/utils/calendar";
 import { RUNWAY_THRESHOLDS } from "@/lib/utils/runway";
 import { RollingNumber } from "@/components/ui/rolling-number";
 
@@ -95,7 +95,15 @@ export function RunwayFigure({
               value={runway.months_remaining}
               format={(months) => {
                 // "8.4 months" -> "8.4" set large with "months" beside it.
-                const [amount, unit] = describeMonths(months, 0).split(" ");
+                // The unit follows where the roll is headed, not where it has
+                // got to, so it can't flip between months and days mid-roll.
+                const [amount, unit] =
+                  runway.months_remaining < 1
+                    ? describeMonths(
+                        Math.min(months, 1 - 1 / DAYS_PER_MONTH / 2),
+                        0
+                      ).split(" ")
+                    : describeMonths(Math.max(months, 1), 0).split(" ");
                 return (
                   <>
                     <span className={figureSize}>~{amount}</span>
