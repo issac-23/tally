@@ -173,7 +173,7 @@ describe("migration 009 against the commitment-end rule", () => {
     const sql009 = migration("009");
     expect(sql009).toMatch(/add column ends_on date/);
     const check = capture(sql009, /transactions_ends_on_check\s+check \(([\s\S]*?)\) not valid;/);
-    // The memory store's transactions_ends_on_check mirrors this.
+    // The memory store re-implements this check; this pins the SQL side.
     expect(check.replace(/\s+/g, " ")).toBe("ends_on is null or (recurrence <> 'once' and ends_on >= date)");
   });
 });
@@ -184,7 +184,7 @@ describe("triggers the memory store re-implements", () => {
     const found: string[] = [];
     const pattern =
       /create trigger \w+\s+(?:before|after) [\w ]+ on (?:public|auth)\.(\w+)\s+for each row\s+execute (?:function|procedure) (?:public\.)?(\w+)\(/g;
-    for (const file of readdirSync(DIR)) {
+    for (const file of readdirSync(DIR).filter((name) => /^\d{3}_.*\.sql$/.test(name))) {
       for (const [, table, fn] of migration(file.slice(0, 3)).matchAll(pattern)) found.push(`${table}:${fn}`);
     }
     return found.sort();
