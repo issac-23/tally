@@ -88,7 +88,7 @@ function intendedDay(row: RecurringRow, rows: RecurringRow[]): number {
 }
 
 /** Occurrences of a series from `first` (k), inside [today, to], that `keep` allows. */
-function occurrences(
+export function occurrences(
   anchor: string,
   recurrence: string | null | undefined,
   first: number,
@@ -98,7 +98,17 @@ function occurrences(
   day?: number
 ): string[] {
   const dates: string[] = [];
-  for (let k = first; ; k++) {
+  const value = recurrenceOption(recurrence).value;
+  const [ay, am, ad] = anchor.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  // Jump to one step before today: everything skipped is dated before today.
+  let jump = 0;
+  if (value in DAY_STEPS) {
+    jump = Math.floor((Date.UTC(ty, tm - 1, td) - Date.UTC(ay, am - 1, ad)) / 864e5 / DAY_STEPS[value]);
+  } else if (value in MONTH_STEPS) {
+    jump = Math.floor((ty * 12 + tm - (ay * 12 + am)) / MONTH_STEPS[value]);
+  }
+  for (let k = Math.max(first, jump - 1); ; k++) {
     const date = step(anchor, recurrence, k, day);
     if (date === null || date > to) return dates;
     if (date >= today && keep(date)) dates.push(date);
