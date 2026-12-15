@@ -63,14 +63,23 @@ export interface ImportResult {
   error?: string;
 }
 
-/** What makes two expenses the same one, as the issue defines it. */
+/** What makes two expenses the same one; merchant is matched as seriesKey matches it. */
 function sameExpenseKey(t: {
   date: string;
   amount: number;
   category_id: string | null;
   description: string | null;
+  merchant: string | null;
+  recurrence: string | null;
 }): string {
-  return JSON.stringify([t.date, t.amount.toFixed(2), t.category_id, t.description ?? ""]);
+  return JSON.stringify([
+    t.date,
+    t.amount.toFixed(2),
+    t.category_id,
+    t.description ?? "",
+    (t.merchant ?? "").trim().toLowerCase(),
+    t.recurrence ?? "once",
+  ]);
 }
 
 /** A failed read as a message; failStore logs what the user shouldn't see. */

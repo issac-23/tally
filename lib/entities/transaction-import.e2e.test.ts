@@ -207,6 +207,26 @@ describe("export then import", () => {
     expect(rerun).toMatchObject({ ok: true, added: 10, duplicates: 0 });
     expect(shape(await all(target))).toEqual(shape(original));
   });
+
+  // Issue #205: two rows alike but for merchant or recurrence aren't the same expense.
+  it("tells rows apart by merchant and recurrence, matching merchants loosely", async () => {
+    const target = store(TARGET_CATEGORIES, [
+      row({ date: "2024-03-01", amount: 5, category_id: "food", merchant: "B" }),
+      row({ date: "2024-03-01", amount: 9, category_id: "food", merchant: "Gym" }),
+    ]);
+    const file = csv(
+      "2024-03-01,5.00,Food,A,,once",
+      "2024-03-01,5.00,Food,B,,once",
+      // The stored Gym row is a one-off; a monthly one is a different expense.
+      "2024-03-01,9.00,Food,Gym,,monthly",
+      "2024-03-01,9.00,Food, gym ,,once"
+    );
+
+    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 2, duplicates: 2, rejected: [] });
+    const merchants = (await all(target)).map((t) => `${t.merchant}/${t.recurrence}`).sort();
+    expect(merchants).toEqual(["A/once", "B/once", "Gym/monthly", "Gym/once"]);
+    expect(await importTransactions(target, USER, file)).toMatchObject({ ok: true, added: 0, duplicates: 4 });
+  });
 });
 
 /** The store, with every call to it counted by name, and faults on demand. */
