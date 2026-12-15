@@ -27,10 +27,6 @@ export const INCOME_RECURRENCE_OPTIONS = RECURRENCE_OPTIONS.filter(
   (option) => option.value !== "once" && option.value !== "daily"
 );
 
-export function isIncomeRecurrence(value: unknown): boolean {
-  return INCOME_RECURRENCE_OPTIONS.some((option) => option.value === value);
-}
-
 export interface IncomeSource {
   id: string;
   name: string;
