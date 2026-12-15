@@ -109,6 +109,9 @@ in this order:
 9. `009_commitment_end.sql`
 10. `010_budgets.sql`
 11. `011_income_pay_day.sql`
+12. `012_income_date_bounds.sql`
+13. `013_db_hardening.sql`
+14. `014_validate_and_unique_names.sql`
 
 ### Google sign-in
 
