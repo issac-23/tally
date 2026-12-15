@@ -567,7 +567,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
           return stored(undefined);
         }),
 
-      update: (userId, id, fields) =>
+      update: (userId, id, fields, clearEnd) =>
         write(userId, () => {
           const row = data.transactions.find((t) => t.id === id && t.user_id === userId);
           if (!row) return stored(false);
@@ -580,7 +580,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
           }
           const bad = transactionViolation(fields);
           if (bad) return bad;
-          const endsOn = fields.recurrence === "once" ? null : (row.ends_on ?? null);
+          const endsOn = fields.recurrence === "once" || clearEnd ? null : (row.ends_on ?? null);
           if (endsOn !== null && endsOn < fields.date) return violates("transactions_ends_on_check");
           Object.assign(row, fields, { amount: cents(fields.amount) });
           row.ends_on = endsOn;
