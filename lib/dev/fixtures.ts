@@ -110,14 +110,14 @@ function isoDaysAgo(days: number): string {
 
 /** Mirrors the preset rows seeded by migration 002. */
 const PRESETS: ReadonlyArray<Omit<CategoryRow, "created_at" | "user_id">> = [
-  { id: "cat-food", name: "Food & Drink", color: "#D4762C", icon: "utensils", is_preset: true },
-  { id: "cat-groceries", name: "Groceries", color: "#059669", icon: "shopping-cart", is_preset: true },
-  { id: "cat-housing", name: "Housing", color: "#5A8A9A", icon: "home", is_preset: true },
-  { id: "cat-transport", name: "Transport", color: "#C49A0A", icon: "car", is_preset: true },
-  { id: "cat-fun", name: "Entertainment", color: "#A0728A", icon: "tv", is_preset: true },
-  { id: "cat-shopping", name: "Shopping", color: "#E89455", icon: "shopping-bag", is_preset: true },
-  { id: "cat-health", name: "Health", color: "#DC2626", icon: "heart", is_preset: true },
-  { id: "cat-utilities", name: "Utilities", color: "#6B7280", icon: "zap", is_preset: true },
+  { id: "cat-food", name: "Food & Drink", color: "#82603F", icon: "utensils", is_preset: true },
+  { id: "cat-groceries", name: "Groceries", color: "#2F7E8A", icon: "shopping-cart", is_preset: true },
+  { id: "cat-housing", name: "Housing", color: "#327A9C", icon: "home", is_preset: true },
+  { id: "cat-transport", name: "Transport", color: "#5E6B78", icon: "car", is_preset: true },
+  { id: "cat-fun", name: "Entertainment", color: "#98467F", icon: "tv", is_preset: true },
+  { id: "cat-shopping", name: "Shopping", color: "#B8566F", icon: "shopping-bag", is_preset: true },
+  { id: "cat-health", name: "Health", color: "#7A58B0", icon: "heart", is_preset: true },
+  { id: "cat-utilities", name: "Utilities", color: "#6F7780", icon: "zap", is_preset: true },
 ];
 
 function presetCategories(): CategoryRow[] {
@@ -288,7 +288,7 @@ function buildStore(scenario: Scenario): MemoryData {
         id: "cat-fx-long",
         user_id: USER_ID,
         name: "Professional development and certifications",
-        color: "#666A86",
+        color: "#5E6B78",
         icon: "tag",
         is_preset: false,
         created_at: isoDaysAgo(10),
@@ -321,7 +321,7 @@ function buildStore(scenario: Scenario): MemoryData {
         id: "cat-fx-books",
         user_id: USER_ID,
         name: "Books",
-        color: "#666A86",
+        color: "#5E6B78",
         icon: "tag",
         is_preset: false,
         created_at: isoDaysAgo(14),

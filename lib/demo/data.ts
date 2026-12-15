@@ -37,14 +37,14 @@ const HISTORY_DAYS = 92;
 
 /** The preset categories, as migration 002 seeds them. */
 const PRESETS: ReadonlyArray<Omit<CategoryRow, "created_at" | "user_id">> = [
-  { id: "demo-cat-food", name: "Food & Drink", color: "#D4762C", icon: "utensils", is_preset: true },
-  { id: "demo-cat-groceries", name: "Groceries", color: "#059669", icon: "shopping-cart", is_preset: true },
-  { id: "demo-cat-housing", name: "Housing", color: "#5A8A9A", icon: "home", is_preset: true },
-  { id: "demo-cat-transport", name: "Transport", color: "#C49A0A", icon: "car", is_preset: true },
-  { id: "demo-cat-fun", name: "Entertainment", color: "#A0728A", icon: "tv", is_preset: true },
-  { id: "demo-cat-shopping", name: "Shopping", color: "#E89455", icon: "shopping-bag", is_preset: true },
-  { id: "demo-cat-health", name: "Health", color: "#DC2626", icon: "heart", is_preset: true },
-  { id: "demo-cat-utilities", name: "Utilities", color: "#6B7280", icon: "zap", is_preset: true },
+  { id: "demo-cat-food", name: "Food & Drink", color: "#82603F", icon: "utensils", is_preset: true },
+  { id: "demo-cat-groceries", name: "Groceries", color: "#2F7E8A", icon: "shopping-cart", is_preset: true },
+  { id: "demo-cat-housing", name: "Housing", color: "#327A9C", icon: "home", is_preset: true },
+  { id: "demo-cat-transport", name: "Transport", color: "#5E6B78", icon: "car", is_preset: true },
+  { id: "demo-cat-fun", name: "Entertainment", color: "#98467F", icon: "tv", is_preset: true },
+  { id: "demo-cat-shopping", name: "Shopping", color: "#B8566F", icon: "shopping-bag", is_preset: true },
+  { id: "demo-cat-health", name: "Health", color: "#7A58B0", icon: "heart", is_preset: true },
+  { id: "demo-cat-utilities", name: "Utilities", color: "#6F7780", icon: "zap", is_preset: true },
 ];
 
 const BOOKS = "demo-cat-books";
@@ -116,7 +116,7 @@ export function buildDemoData(
       id: BOOKS,
       user_id: DEMO_USER_ID,
       name: "Books",
-      color: "#666A86",
+      color: "#5E6B78",
       icon: "tag",
       is_preset: false,
       created_at: `${at(80)}T09:00:00.000Z`,
@@ -125,7 +125,7 @@ export function buildDemoData(
       id: PETS,
       user_id: DEMO_USER_ID,
       name: "Pets",
-      color: "#8A7A4F",
+      color: "#82603F",
       icon: "tag",
       is_preset: false,
       created_at: `${at(60)}T09:00:00.000Z`,

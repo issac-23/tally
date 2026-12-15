@@ -5,16 +5,10 @@ import { Tag } from "lucide-react";
 import { createCategory, deleteCategory } from "./actions";
 import { SuccessCheck } from "@/components/ui/success-check";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
+import { CATEGORY_PALETTE } from "@/lib/utils/category-palette";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/lib/utils/limits";
 
-const CATEGORY_COLORS = [
-  "#D4762C",
-  "#666A86",
-  "#059669",
-  "#C49A0A",
-  "#A0728A",
-  "#5A8A9A",
-] as const;
+const CATEGORY_COLORS = CATEGORY_PALETTE;
 
 export interface CustomCategory {
   id: string;
