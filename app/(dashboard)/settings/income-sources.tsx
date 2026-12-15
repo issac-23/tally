@@ -126,6 +126,7 @@ function windowLabel(source: IncomeSource): string {
   const parts: string[] = [];
   if (source.starts_on) parts.push(`from ${shortDate(source.starts_on)}`);
   if (source.ends_on) parts.push(`until ${shortDate(source.ends_on)}`);
+  if (source.pay_on) parts.push(`pay day ${shortDate(source.pay_on)}`);
   return parts.length > 0 ? ` · ${parts.join(", ")}` : "";
 }
 
@@ -138,6 +139,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
   const [amount, setAmount] = useState<number | string>("");
   const [recurrence, setRecurrence] = useState("monthly");
   const [endsOn, setEndsOn] = useState("");
+  const [payOn, setPayOn] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { ref: shakeRef, shake } = useErrorShake<HTMLButtonElement>();
@@ -152,6 +154,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
       amount,
       recurrence,
       ends_on: endsOn,
+      pay_on: payOn,
     });
 
     if (result.error) {
@@ -239,6 +242,29 @@ function AddForm({ onDone }: { onDone: () => void }) {
           />
         </label>
       </div>
+
+      <label className="block space-y-1.5">
+        <span className="block text-xs font-medium text-[var(--color-foreground)]">
+          Pay day{" "}
+          <span className="font-normal text-[var(--color-foreground-muted)]">
+            (optional)
+          </span>
+        </span>
+        <input
+          type="date"
+          value={payOn}
+          onChange={(e) => setPayOn(e.target.value)}
+          aria-describedby="pay-on-hint"
+          className={FIELD_CLASS}
+        />
+        <span
+          id="pay-on-hint"
+          className="block text-xs font-normal text-[var(--color-foreground-muted)]"
+        >
+          A day it pays, such as your next pay date. Sets the day of the month
+          or week for the Upcoming list.
+        </span>
+      </label>
 
       <p className="text-xs text-[var(--color-foreground-muted)]">
         {endsOn

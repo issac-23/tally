@@ -87,6 +87,8 @@ export interface IncomeSourceRow {
   recurrence: string;
   starts_on: string | null;
   ends_on: string | null;
+  /** Migration 011; rows from before it have none. */
+  pay_on?: string | null;
   created_at: string;
 }
 
@@ -277,6 +279,9 @@ export function createMemoryStore(options: MemoryOptions): Store {
     if (f.starts_on && f.ends_on && f.ends_on < f.starts_on) {
       return violates("income_sources_dates_ordered");
     }
+    if (f.pay_on && ((f.ends_on && f.pay_on > f.ends_on) || (f.starts_on && f.pay_on < f.starts_on))) {
+      return violates("income_sources_pay_on_in_range");
+    }
     return null;
   }
 
@@ -341,6 +346,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
               recurrence: s.recurrence,
               starts_on: s.starts_on,
               ends_on: s.ends_on,
+              pay_on: s.pay_on ?? null,
               created_at: s.created_at,
             }))
         ),

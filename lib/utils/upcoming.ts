@@ -141,12 +141,37 @@ export function upcomingRecurring(
   }
 
   for (const source of sources) {
-    // shortcut: pay day guessed from the day it was added; add a pay-day field if wrong.
+    // Its pay day, else the day it starts, else the day it was added.
     const anchor =
-      source.starts_on || (source.created_at ? dayKey(new Date(source.created_at), timeZone) : null);
+      source.pay_on || source.starts_on || (source.created_at ? dayKey(new Date(source.created_at), timeZone) : null);
     if (!anchor) continue;
+    // A pay day ahead of today is only one date of a running cadence, so walk
+    // the anchor back (a year for month cadences, which all divide 12) to keep
+    // the earlier pay days; the starts_on check below still holds them back.
+    let from = anchor;
+    let day: number | undefined;
+    if (source.pay_on && anchor > today) {
+      const cadence = DAY_STEPS[recurrenceOption(source.recurrence).value];
+      if (cadence) {
+        const floor = addDays(today, -cadence);
+        while (addDays(from, -cadence) >= floor) from = addDays(from, -cadence);
+      } else {
+        const [y, , d] = anchor.split("-").map(Number);
+        const year = Math.min(y, Number(today.slice(0, 4)) - 1);
+        from = `${year}${anchor.slice(4)}`;
+        day = d; // a Feb 29 anchor moved to a common year keeps its day
+      }
+    }
     // Income's ends_on is the last pay day, so it counts.
-    const dates = occurrences(anchor, source.recurrence, 0, today, to, (date) => !source.ends_on || date <= source.ends_on);
+    const dates = occurrences(
+      from,
+      source.recurrence,
+      0,
+      today,
+      to,
+      (date) => (!source.starts_on || date >= source.starts_on) && (!source.ends_on || date <= source.ends_on),
+      day
+    );
     for (const date of dates) {
       items.push({
         key: `income|${source.id}|${date}`,

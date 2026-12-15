@@ -56,7 +56,9 @@ function failure(error: DbError): StoreResult<never> {
 const CATEGORY_JOIN = "category:categories(id, name, icon, color)";
 const TRANSACTION_COLUMNS = `id, amount, description, merchant, date, recurrence, ends_on, category_id, ${CATEGORY_JOIN}`;
 const CATEGORY_COLUMNS = "id, user_id, name, icon, color, is_preset";
-const INCOME_COLUMNS = "id, name, amount, recurrence, starts_on, ends_on";
+// created_at is the upcoming list's fallback pay day.
+const INCOME_COLUMNS_BEFORE_011 = "id, name, amount, recurrence, starts_on, ends_on, created_at";
+const INCOME_COLUMNS = `${INCOME_COLUMNS_BEFORE_011}, pay_on`;
 const BUDGET_COLUMNS = `id, category_id, amount, ${CATEGORY_JOIN}`;
 
 /**
@@ -66,6 +68,18 @@ const BUDGET_COLUMNS = `id, category_id, amount, ${CATEGORY_JOIN}`;
  */
 function isMissingTable(error: DbError): boolean {
   return error.code === "42P01" || error.code === "PGRST205";
+}
+
+/**
+ * A column isn't there: Postgres says 42703 (a select naming it), PostgREST
+ * says PGRST204 when an insert names a column its schema cache doesn't have.
+ * Only pay_on (migration 011) is read or written conditionally, so when the
+ * error carries a message it has to name it; the fallback reads/writes below
+ * (an extra query per list) go away once 011 is applied.
+ */
+function isMissingColumn(error: DbError): boolean {
+  if (error.code !== "42703" && error.code !== "PGRST204") return false;
+  return !error.message || error.message.includes("pay_on");
 }
 
 // Supabase's usual `max_rows` is 1000. Pages stop on a short page, so a
@@ -156,17 +170,30 @@ export function createSupabaseStore(client: SupabaseClient): Store {
     },
 
     incomeSources: {
-      list() {
-        return rows(
-          client
-            .from("income_sources")
-            .select(INCOME_COLUMNS)
-            .order("created_at", { ascending: true }),
-          toIncomeSource
-        );
+      async list() {
+        const list = (columns: string) =>
+          rows(
+            client.from("income_sources").select(columns).order("created_at", { ascending: true }),
+            toIncomeSource
+          );
+        const result = await list(INCOME_COLUMNS);
+        // Migration 011 not applied yet: read without pay_on, every pay day null.
+        if (!result.ok && result.error.kind === "failed" && isMissingColumn(result.error.cause as DbError)) {
+          console.warn("incomeSources.list: no pay_on column yet (migration 011).");
+          return list(INCOME_COLUMNS_BEFORE_011);
+        }
+        return result;
       },
-      add(userId, fields: IncomeFields) {
-        return done(client.from("income_sources").insert({ user_id: userId, ...fields }));
+      async add(userId, fields: IncomeFields) {
+        // Left out when empty, so adding a source works before migration 011.
+        const { pay_on, ...rest } = fields;
+        const result = await done(
+          client.from("income_sources").insert({ user_id: userId, ...rest, ...(pay_on ? { pay_on } : {}) })
+        );
+        if (pay_on && !result.ok && result.error.kind === "failed" && isMissingColumn(result.error.cause as DbError)) {
+          return storeFailed({ kind: "not-migrated" });
+        }
+        return result;
       },
       remove(userId, id) {
         // RLS is the real boundary; the explicit user_id filter states the intent.
@@ -444,6 +471,7 @@ function toIncomeSource(row: Row): IncomeSourceRecord {
     recurrence: String(row.recurrence),
     starts_on: text(row.starts_on),
     ends_on: text(row.ends_on),
+    pay_on: text(row.pay_on),
     created_at: String(row.created_at),
   };
 }

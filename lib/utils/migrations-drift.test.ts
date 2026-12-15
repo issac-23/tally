@@ -145,6 +145,19 @@ describe("migration 010 against lib/utils/limits.ts", () => {
   });
 });
 
+describe("migration 011 against validateIncomeInput", () => {
+  const sql011 = migration("011");
+
+  it("adds pay_on and refuses one outside starts_on..ends_on, as the validator does", () => {
+    expect(sql011).toMatch(/alter table public\.income_sources\s+add column pay_on date;/);
+    const check = capture(sql011, /income_sources_pay_on_in_range\s+check \(([\s\S]*?)\)\s+not valid;/);
+    expect(check.replace(/\s+/g, " ")).toBe(
+      "pay_on is null or ((ends_on is null or pay_on <= ends_on) and (starts_on is null or pay_on >= starts_on))"
+    );
+    expect(sql011).not.toMatch(/raise exception/);
+  });
+});
+
 describe("recurrence lists against lib/utils/recurrence.ts", () => {
   /** The values inside `recurrence in ( ... )` of a migration. */
   function recurrenceList(sql: string): string[] {

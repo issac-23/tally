@@ -1,12 +1,18 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createIncomeSource, PAY_DAY_NOT_READY } from "@/lib/entities/income-source";
+import { upcomingRecurring } from "@/lib/utils/upcoming";
 import { createSupabaseStore, toStoreError } from "./supabase-store";
+
+type Answer = { data?: unknown; error?: unknown };
 
 /**
  * A client whose every query, however it is chained, resolves to `result`
- * and records the table and filters it was given.
+ * and records the table and filters it was given. Given a list, each query
+ * takes the next answer and the last one repeats.
  */
-function answering(result: { data?: unknown; error?: unknown }) {
+function answering(result: Answer | Answer[]) {
+  const queue = Array.isArray(result) ? [...result] : [result];
   const calls: string[] = [];
   const chain: unknown = new Proxy(
     {},
@@ -14,7 +20,7 @@ function answering(result: { data?: unknown; error?: unknown }) {
       get(_target, property) {
         if (property === "then") {
           return (resolve: (value: unknown) => void) =>
-            resolve({ data: null, error: null, ...result });
+            resolve({ data: null, error: null, ...(queue.length > 1 ? queue.shift() : queue[0]) });
         }
         return (...args: unknown[]) => {
           calls.push(`${String(property)}(${args.map((a) => JSON.stringify(a)).join(", ")})`);
@@ -194,6 +200,90 @@ describe("the Supabase store", () => {
         'eq("category_id", "c1")',
         'eq("user_id", "u1")',
       ]);
+    });
+  });
+
+  /**
+   * Income sources before migration 011 (pay_on) is applied. Ways it can fail:
+   *  - the list fails outright because pay_on isn't a column, and the
+   *    dashboard goes "unavailable";
+   *  - the retry asks for pay_on again, or drops created_at, so the upcoming
+   *    list loses its fallback pay day;
+   *  - any other error is retried as if the column were missing;
+   *  - adding a source with no pay day sends pay_on and fails;
+   *  - adding one with a pay day fails with the generic error instead of
+   *    saying why.
+   */
+  describe("income sources and the pay_on column", () => {
+    const columnMissing = [
+      { code: "42703", message: "column income_sources.pay_on does not exist" },
+      { code: "PGRST204", message: "Could not find the 'pay_on' column of 'income_sources' in the schema cache" },
+    ];
+    const fields = { name: "Rent in", amount: 900, recurrence: "monthly", starts_on: null, ends_on: null };
+    const selects = (calls: string[]) => calls.filter((c) => c.startsWith("select("));
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("reads pay_on and created_at", async () => {
+      const { client, calls } = answering({
+        data: [{ id: "i1", name: "Rent in", amount: "900.00", recurrence: "monthly", pay_on: "2026-10-31", created_at: "2026-11-03T17:00:00Z" }],
+      });
+      const result = await createSupabaseStore(client).incomeSources.list();
+      expect(result.ok && result.value[0]).toMatchObject({ pay_on: "2026-10-31", created_at: "2026-11-03T17:00:00Z" });
+      expect(selects(calls)).toHaveLength(1);
+      expect(selects(calls)[0]).toMatch(/pay_on/);
+      expect(selects(calls)[0]).toMatch(/created_at/);
+    });
+
+    it.each(columnMissing)("reads without pay_on when the column isn't there ($code)", async (missing) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const row = { id: "i1", name: "Rent in", amount: "900.00", recurrence: "monthly", starts_on: null, ends_on: null, created_at: "2026-11-03T17:00:00Z" };
+      const { client, calls } = answering([{ error: missing }, { data: [row] }]);
+
+      const result = await createSupabaseStore(client).incomeSources.list();
+      if (!result.ok) throw new Error("expected rows");
+      expect(result.value[0].pay_on).toBeNull();
+      const [first, retry] = selects(calls);
+      expect(first).toMatch(/pay_on/);
+      expect(retry).not.toMatch(/pay_on/);
+      expect(retry).toMatch(/created_at/);
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      // The upcoming list falls back to the day it was added: the 3rd.
+      const u = upcomingRecurring([], result.value, "2027-01-30", "America/New_York");
+      expect(u.items.map((i) => i.date)).toEqual(["2027-02-03"]);
+    });
+
+    it("doesn't retry any other error", async () => {
+      const { client, calls } = answering({ error: { code: "PGRST301", message: "JWT expired" } });
+      expect((await createSupabaseStore(client).incomeSources.list()).ok).toBe(false);
+      expect(selects(calls)).toHaveLength(1);
+    });
+
+    it("adds a source with no pay day without naming the column", async () => {
+      const { client, calls } = answering({});
+      expect(await createSupabaseStore(client).incomeSources.add("u1", { ...fields, pay_on: null })).toEqual({
+        ok: true,
+        value: undefined,
+      });
+      expect(calls.find((c) => c.startsWith("insert("))).not.toMatch(/pay_on/);
+
+      const dated = answering({});
+      await createSupabaseStore(dated.client).incomeSources.add("u1", { ...fields, pay_on: "2026-10-31" });
+      expect(dated.calls.find((c) => c.startsWith("insert("))).toMatch(/"pay_on":"2026-10-31"/);
+    });
+
+    it.each(columnMissing)("says why a pay day can't be saved yet ($code)", async (missing) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { client } = answering({ error: missing });
+      const store = createSupabaseStore(client);
+      expect(await store.incomeSources.add("u1", { ...fields, pay_on: "2026-10-31" })).toEqual({
+        ok: false,
+        error: { kind: "not-migrated" },
+      });
+      expect(
+        await createIncomeSource(store, "u1", { name: "Rent in", amount: 900, recurrence: "monthly", pay_on: "2026-10-31" })
+      ).toEqual({ ok: false, error: PAY_DAY_NOT_READY });
     });
   });
 

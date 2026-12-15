@@ -133,7 +133,44 @@ describe("validateIncomeInput", () => {
         recurrence: "monthly",
         starts_on: null,
         ends_on: null,
+        pay_on: null,
       },
+    });
+  });
+
+  // Pay day (pay_on). Ways it can fail: a garbage or impossible date is kept;
+  // an empty one is kept as "" instead of null; a pay day after the last pay
+  // day (ends_on) or before income starts (starts_on) is accepted, so it would
+  // never pay; a pay day on ends_on or starts_on itself is refused.
+  describe("pay day", () => {
+    it("keeps a real date and turns a blank one into null", () => {
+      expect(validateIncomeInput(input({ pay_on: "2026-07-25" }))).toMatchObject({
+        ok: true,
+        fields: { pay_on: "2026-07-25" },
+      });
+      expect(validateIncomeInput(input({ pay_on: "" }))).toMatchObject({ ok: true, fields: { pay_on: null } });
+      expect(validateIncomeInput(input({ pay_on: "  " }))).toMatchObject({ ok: true, fields: { pay_on: null } });
+    });
+
+    it.each(["2027-02-30", "soon", "25/07/2026", "2026-7-25"])("rejects the pay day %p", (pay_on) => {
+      expect(validateIncomeInput(input({ pay_on }))).toMatchObject({
+        ok: false,
+        error: "That pay day isn't a real date.",
+      });
+    });
+
+    it("rejects a pay day after it ends or before it starts, and allows either end itself", () => {
+      expect(validateIncomeInput(input({ pay_on: "2027-06-02", ends_on: "2027-06-01" }))).toMatchObject({
+        ok: false,
+        error: "The pay day can't be after it ends.",
+      });
+      expect(validateIncomeInput(input({ pay_on: "2027-05-31", starts_on: "2027-06-01" }))).toMatchObject({
+        ok: false,
+        error: "The pay day can't be before it starts.",
+      });
+      expect(
+        validateIncomeInput(input({ pay_on: "2027-06-01", starts_on: "2027-06-01", ends_on: "2027-06-01" }))
+      ).toMatchObject({ ok: true });
     });
   });
 

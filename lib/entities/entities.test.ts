@@ -5,7 +5,7 @@ import { GENERIC_ERROR } from "@/lib/utils/errors";
 import type { Store, StoreError, StoreResult } from "@/lib/store/types";
 import { CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { createTransaction, deleteTransaction, updateTransaction } from "./transaction";
-import { createIncomeSource, deleteIncomeSource } from "./income-source";
+import { createIncomeSource, deleteIncomeSource, PAY_DAY_NOT_READY } from "./income-source";
 import { createCategory, deleteCategory } from "./category";
 import { completeOnboarding, updateSavings } from "./profile";
 import type { WriteResult } from "./write";
@@ -179,6 +179,16 @@ describe("income source writes", () => {
       ok: false,
       error: "You've reached the limit of 50 income sources.",
     });
+  });
+
+  it("saves a pay day, and says so when the database can't take one yet", async () => {
+    const store = fixture("empty");
+    expect((await createIncomeSource(store, USER_ID, { ...input, pay_on: "2026-07-25" })).ok).toBe(true);
+    const list = await store.incomeSources.list();
+    expect(list.ok && list.value.find((s) => s.name === "Retainer")?.pay_on).toBe("2026-07-25");
+
+    const result = await createIncomeSource(rejecting({ kind: "not-migrated" }), USER_ID, { ...input, pay_on: "2026-07-25" });
+    expect(result).toEqual({ ok: false, error: PAY_DAY_NOT_READY });
   });
 });
 

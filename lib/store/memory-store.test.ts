@@ -241,7 +241,7 @@ describe("transactions", () => {
 });
 
 describe("income sources", () => {
-  const source = { name: "Pay", amount: 10, recurrence: "monthly", starts_on: null, ends_on: null };
+  const source = { name: "Pay", amount: 10, recurrence: "monthly", starts_on: null, ends_on: null, pay_on: null };
 
   it("enforces the cap before the CHECKs, like the trigger does", async () => {
     const { store, data } = setup();
@@ -261,6 +261,23 @@ describe("income sources", () => {
     expect(!ordered.ok && ordered.error.kind).toBe("failed");
     const daily = await store.incomeSources.add(ME, { ...source, recurrence: "daily" });
     expect(!daily.ok && daily.error.kind).toBe("failed");
+  });
+
+  // Ways it can fail: pay_on is dropped on the way in or out; a row stored
+  // without it comes back as undefined instead of null; a pay day after the
+  // end or before the start is kept although migration 011 refuses it.
+  it("keeps a pay day, reads a row without one as null, and refuses one outside the dates", async () => {
+    const { store, data } = setup();
+    expect(await store.incomeSources.add(ME, { ...source, pay_on: "2026-07-25" })).toEqual({ ok: true, value: undefined });
+    // Stored before migration 011: no pay_on at all.
+    data.incomeSources.push({ id: "old", user_id: ME, name: "Old", amount: 10, recurrence: "monthly", starts_on: null, ends_on: null, created_at: "2099-01-01" });
+    const listed = await store.incomeSources.list();
+    expect(listed.ok && listed.value.map((s) => s.pay_on)).toEqual(["2026-07-25", null]);
+
+    const late = await store.incomeSources.add(ME, { ...source, ends_on: "2026-07-01", pay_on: "2026-07-02" });
+    expect(!late.ok && late.error.kind).toBe("failed");
+    const early = await store.incomeSources.add(ME, { ...source, starts_on: "2026-07-01", pay_on: "2026-06-30" });
+    expect(!early.ok && early.error.kind).toBe("failed");
   });
 });
 
