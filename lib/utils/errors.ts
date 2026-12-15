@@ -15,3 +15,20 @@ export function logAndFail(action: string, error: unknown): { error: string } {
   console.error(`${action} failed:`, error);
   return { error: GENERIC_ERROR };
 }
+
+/**
+ * Await a server action from a form. A rejected call (offline, 500, body too
+ * large) is logged and comes back as the generic error, so the form handles
+ * one shape either way. Forms that must catch redirect errors keep their own
+ * try/catch.
+ */
+export async function runAction<T extends { error?: string }>(
+  fn: () => Promise<T>
+): Promise<T | { error: string }> {
+  try {
+    return await fn();
+  } catch (err) {
+    console.error(err);
+    return { error: GENERIC_ERROR };
+  }
+}
