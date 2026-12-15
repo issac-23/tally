@@ -238,6 +238,13 @@ input[type="number"]::-webkit-inner-spin-button {
   --tabs-bar-bg: transparent;
   --tabs-pill-bg: var(--color-brand-subtle);
 
+  /* Dashboard: the projection trace inks in once on load; the runway
+     figure and spend roll between values while the pen moves. */
+  --trace-draw-dur: 600ms;
+  /* Even ink speed: a hard ease-out would draw most of the line at once. */
+  --trace-draw-ease: cubic-bezier(0.45, 0, 0.25, 1);
+  --roll-dur: 200ms;
+
   /* Error state shake (form validation) */
   --shake-distance: 6px;
   --shake-overshoot: 4px;
@@ -452,13 +459,14 @@ input[type="number"]::-webkit-inner-spin-button {
    Short, tied to a state change, off under reduced motion. Durations and
    easing reuse the tabs tokens above. */
 
-/* Chart first draw: the plot wipes in left to right once it has measured. */
-.t-chart-reveal {
-  animation: t-chart-reveal calc(var(--tabs-dur) * 2) var(--tabs-ease) both;
+/* Trace draw-in: the projection inks in from the Today line, once. The
+   clip is relative to the trace's own box, which starts at Today. */
+.t-trace-draw {
+  animation: t-trace-draw var(--trace-draw-dur) var(--trace-draw-ease) both;
 }
-@keyframes t-chart-reveal {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+@keyframes t-trace-draw {
+  from { clip-path: inset(-12px 100% -12px -8px); }
+  to { clip-path: inset(-12px -24px -12px -8px); }
 }
 .t-chart-skeleton { animation: t-skeleton-pulse 1.2s ease-in-out infinite alternate; }
 @keyframes t-skeleton-pulse { from { opacity: 0.5; } to { opacity: 1; } }
@@ -478,7 +486,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-chart-reveal, .t-chart-skeleton, .t-fade-in, .t-reveal { animation: none !important; }
+  .t-trace-draw, .t-chart-skeleton, .t-fade-in, .t-reveal { animation: none !important; }
 }
 
 /* Minimum 44px hit area for touch; keeps the visual size of the control. */

@@ -157,7 +157,7 @@ export function RunwayProjection({
             height={HEIGHT}
             role="img"
             aria-label={summary}
-            className="t-chart-reveal block overflow-visible"
+            className="block overflow-visible"
           >
             {ticks.map((t) => (
               <g key={t}>
@@ -236,6 +236,11 @@ export function RunwayProjection({
                 </text>
               </g>
             )}
+            {/* The trace inks in from the Today line once, when the chart
+                first mounts. A clip, not a dash offset, so the dashes show
+                while it draws. Later re-renders (pen, range, theme) keep the
+                same element and don't replay it. */}
+            <g className="t-trace-draw">
             <path
               d={blue}
               fill="none"
@@ -289,6 +294,7 @@ export function RunwayProjection({
                 No end in sight
               </text>
             )}
+            </g>
           </svg>
 
           {/* The pen. An HTML element over the SVG so it gets a real focus
