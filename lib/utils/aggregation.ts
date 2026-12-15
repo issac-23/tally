@@ -4,6 +4,7 @@
  */
 
 import { daysAgo } from "./calendar";
+import { CATEGORY_NEUTRAL, CATEGORY_PALETTE } from "./category-palette";
 
 interface CategoryRef {
   id: string;
@@ -19,18 +20,8 @@ interface TxLike {
   merchant?: string | null;
 }
 
-// Merchant donut palette: warm + neutral tones, deliberately avoiding the
-// status colors (red/green) so a merchant never looks like a warning.
-const MERCHANT_PALETTE = [
-  "#D4762C", // amber
-  "#5A8A9A", // steel blue
-  "#A0728A", // muted plum
-  "#E89455", // coral
-  "#6B7280", // neutral gray
-  "#C49A0A", // ochre
-  "#7C6A5A", // warm taupe
-  "#9CA3AF", // light gray
-];
+// Merchant donut palette: the shared category palette plus a neutral.
+const MERCHANT_PALETTE = [...CATEGORY_PALETTE, CATEGORY_NEUTRAL];
 
 export interface Slice {
   category: CategoryRef;
@@ -50,7 +41,7 @@ export function groupByCategory(transactions: TxLike[]): Slice[] {
     id: "__none",
     name: "Uncategorized",
     icon: "tag",
-    color: "#9CA3AF",
+    color: CATEGORY_NEUTRAL,
   };
 
   for (const t of transactions) {

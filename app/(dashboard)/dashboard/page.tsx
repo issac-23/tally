@@ -23,12 +23,9 @@ export default async function DashboardPage() {
   // The windows below are cut from the day the viewer is on, not the day
   // the server is on. On Vercel those differ for most of the Americas after
   // about 7pm, which used to empty the Today tile.
-  const result = await loadFinancialPicture(
-    store,
-    user.id,
-    new Date(),
-    await viewerTimeZone()
-  );
+  const now = new Date();
+  const timeZone = await viewerTimeZone();
+  const result = await loadFinancialPicture(store, user.id, now, timeZone);
 
   if (result.status === "needs-onboarding") {
     redirect("/onboarding");
@@ -95,6 +92,12 @@ export default async function DashboardPage() {
             incomeSchedule={incomeSchedule}
             monthlyAvgSpend={burnRate}
             hasSpendingData={hasSpendingData}
+            updatedAt={now.toLocaleTimeString("en-US", {
+              hour: "numeric",
+              minute: "2-digit",
+              timeZone,
+            })}
+            sample={session.kind === "demo"}
           />
         </div>
 

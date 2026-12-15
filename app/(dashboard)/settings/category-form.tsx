@@ -5,16 +5,10 @@ import { Tag } from "lucide-react";
 import { createCategory, deleteCategory } from "./actions";
 import { SuccessCheck } from "@/components/ui/success-check";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
+import { CATEGORY_PALETTE } from "@/lib/utils/category-palette";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/lib/utils/limits";
 
-const CATEGORY_COLORS = [
-  "#D4762C",
-  "#666A86",
-  "#059669",
-  "#C49A0A",
-  "#A0728A",
-  "#5A8A9A",
-] as const;
+const CATEGORY_COLORS = CATEGORY_PALETTE;
 
 export interface CustomCategory {
   id: string;
@@ -59,7 +53,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-[var(--color-foreground)]">
+        <label className="label-mono block">
           Category name
         </label>
         <input
@@ -76,7 +70,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
           }}
           maxLength={MAX_CATEGORY_NAME_LENGTH}
           placeholder="Books, School, Coffee..."
-          className="t-input w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2.5 text-[var(--color-foreground)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] [&.is-error]:border-[var(--color-status-red)]"
+          className="t-input min-h-11 w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2.5 disabled:cursor-not-allowed disabled:bg-[var(--color-surface)] disabled:text-[var(--color-foreground-subtle)] text-[var(--color-foreground)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] [&.is-error]:border-[var(--color-status-red)]"
         />
       </div>
 
@@ -107,13 +101,13 @@ export function CategoryForm({ categories }: CategoryFormProps) {
         <button
           type="submit"
           disabled={submitting || name.trim().length < 2}
-          className="btn-primary px-4 py-2.5 text-sm"
+          className="btn-primary min-h-11 px-4 py-2.5 text-sm"
         >
           {submitting ? "Adding..." : "Add category"}
         </button>
 
         <p
-          className="flex items-center gap-1.5 text-xs text-[var(--color-status-green)]"
+          className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[var(--color-status-green)]"
           aria-live="polite"
         >
           <SuccessCheck shown={success} />
@@ -121,7 +115,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
         </p>
       </div>
 
-      {error && <p className="text-xs text-[var(--color-status-red)]">{error}</p>}
+      {error && <p className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>}
 
       <CategoryList categories={categories} />
     </form>
@@ -193,7 +187,7 @@ function CategoryRow({ category }: { category: CustomCategory }) {
       </span>
 
       {error ? (
-        <span className="text-xs text-[var(--color-status-red)]">{error}</span>
+        <span className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</span>
       ) : (
         <button
           type="button"

@@ -44,6 +44,8 @@ interface ProjectionExplorerProps {
   /** Pre-computed month labels, server-rendered so first paint is stable. */
   monthLabels: string[];
   hasSpendingData: boolean;
+  updatedAt: string;
+  sample: boolean;
 }
 
 /**
@@ -69,6 +71,8 @@ export function ProjectionExplorer({
   scale,
   monthLabels,
   hasSpendingData,
+  updatedAt,
+  sample,
 }: ProjectionExplorerProps) {
   const [spend, setSpend] = useState(monthlyAvgSpend);
   // 6M / 1Y / 2Y on a monthly window. Short runways get a day or week step
@@ -132,6 +136,7 @@ export function ProjectionExplorer({
     view
   );
 
+  const monthlyNet = monthlyIncome - (isExploring ? spend : monthlyAvgSpend);
   const spendText = formatCurrency(isExploring ? spend : monthlyAvgSpend, {
     showCents: false,
   });
@@ -168,6 +173,13 @@ export function ProjectionExplorer({
           )}
         </RunwayFigure>
       )}
+      {(hasSpendingData || isExploring) && (
+        <p className="label-mono -mt-3">
+          {sample
+            ? `Sample data, worked out ${updatedAt}`
+            : `Updated ${updatedAt}`}
+        </p>
+      )}
 
       <div className="border-t border-[var(--color-foreground)] pt-3">
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -180,11 +192,22 @@ export function ProjectionExplorer({
             <span className="label-mono">Needs spending data</span>
           )}
         </div>
+        <dl className="my-2 flex flex-wrap gap-x-8 gap-y-2">
+          <Stat label="Savings" value={formatCurrency(savings, { showCents: false })} />
+          <Stat label="Income" value={`${formatCurrency(monthlyIncome, { showCents: false })}/mo`} />
+          <Stat
+            label={isExploring ? "Spending, tried" : "Spending"}
+            value={hasSpendingData || isExploring ? `${spendText}/mo` : "None yet"}
+          />
+          {(hasSpendingData || isExploring) && (
+            <Stat
+              label="Net"
+              value={`${monthlyNet < 0 ? "−" : "+"}${formatCurrency(Math.abs(monthlyNet), { showCents: false })}/mo`}
+            />
+          )}
+        </dl>
         <p className="text-sm text-[var(--color-foreground-muted)]">
-          {isExploring ? "With" : hasSpendingData ? "Based on" : "Assumes"}{" "}
-          {formatCurrency(monthlyIncome)}/mo income and{" "}
-          {hasSpendingData || isExploring ? `${spendText}/mo spending` : "no spending yet"}.
-          {isExploring && " The faint line is where you actually stand."} The dash-dot rule is the recommended budget.
+          {isExploring && "The faint line is where you actually stand. "}The dash-dot rule is the recommended budget.
         </p>
 
         <RunwayProjection
@@ -314,6 +337,17 @@ function DeltaText({
     case "same":
       return null;
   }
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="label-mono">{label}</dt>
+      <dd className="font-display text-lg tabular-nums text-[var(--color-foreground)]">
+        {value}
+      </dd>
+    </div>
+  );
 }
 
 function Caption({ projection }: { projection: SavingsProjection }) {

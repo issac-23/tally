@@ -1,0 +1,22 @@
+{
+  "id": "log-expense",
+  "name": "Log an expense",
+  "goal": "Add a one-off expense with an amount, a category and a merchant, then submit it.",
+  "starting_path": "/demo",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "ms": 1200 },
+    { "action": "click", "selector": "a[href='/transactions/new']", "expect_change": { "kind": "navigation", "timeout_ms": 8000 } },
+    { "action": "wait", "ms": 1000 },
+    { "action": "screenshot", "name": "add-expense-form" },
+    { "action": "type", "selector": "input#amount", "text": "18.40" },
+    { "action": "select", "selector": "select#category", "label": "Food & Drink" },
+    { "action": "type", "selector": "input#merchant", "text": "Blue Bottle" },
+    { "action": "wait", "ms": 500 },
+    { "action": "screenshot", "name": "form-filled-with-category" },
+    { "action": "click", "selector": "button[type='submit']:has-text('Add expense')" },
+    { "action": "wait", "ms": 1500 },
+    { "action": "screenshot", "name": "after-submit" }
+  ],
+  "success_criteria": "With the category chosen the submit is enabled. In the demo the submit is refused in-form with a visible message and the entered values stay on screen."
+}

@@ -1,0 +1,58 @@
+{
+  "id": "import-csv",
+  "name": "Import transactions from a CSV export",
+  "goal": "Choose a CSV in tally's export format and read the preview before anything is written.",
+  "starting_path": "/demo",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "click",
+      "selector": "a[href='/transactions']:has-text('Transactions')",
+      "expect_change": {
+        "kind": "navigation",
+        "timeout_ms": 8000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "transactions-before-import"
+    },
+    {
+      "action": "upload",
+      "selector": "input[type='file']",
+      "file": "scripts/uxaudit/sample-import.csv"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "screenshot",
+      "name": "import-preview"
+    },
+    {
+      "action": "click",
+      "selector": "button:has-text(\"Import 3 transactions\")"
+    },
+    {
+      "action": "wait",
+      "ms": 1500
+    },
+    {
+      "action": "screenshot",
+      "name": "after-confirm"
+    }
+  ],
+  "success_criteria": "The preview dialog lists what will be imported and what was rejected before anything is saved; in the demo, confirming is refused with a visible message rather than reporting success."
+}
