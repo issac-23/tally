@@ -26,6 +26,8 @@ interface RunwayProjectionProps {
   yMax: number;
   /** The real projection, drawn faintly while a different spend is tried. */
   baseline?: SavingsProjection | null;
+  /** The projection at the recommended budget, drawn as a dashed ink rule. */
+  budgetLine?: SavingsProjection | null;
   pen: PenProps;
   /** Plain-text reading of the chart for screen readers. */
   summary: string;
@@ -41,6 +43,7 @@ export function RunwayProjection({
   monthLabels,
   yMax,
   baseline = null,
+  budgetLine = null,
   pen,
   summary,
 }: RunwayProjectionProps) {
@@ -72,6 +75,24 @@ export function RunwayProjection({
   const y = (v: number) => M.top + (1 - Math.min(v, top) / top) * plotH;
   const path = (p: SavingsProjection) =>
     p.points.map((pt, i) => `${i ? "L" : "M"}${x(i)},${y(pt.balance)}`).join("");
+
+  // The trace is pen blue up to the point savings reach zero and red after
+  // it; a trace that never gets there stays blue.
+  const cross = projection.depletionIndex;
+  const blue =
+    cross === null
+      ? path(projection)
+      : projection.points
+          .filter((_, i) => i <= cross)
+          .map((pt, i) => `${i ? "L" : "M"}${x(i)},${y(pt.balance)}`)
+          .join("") + `L${x(cross)},${y(0)}`;
+  const red =
+    cross === null
+      ? null
+      : `M${x(cross)},${y(0)}` +
+        projection.points
+          .map((pt, i) => (i > cross ? `L${x(i)},${y(pt.balance)}` : ""))
+          .join("");
 
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => k * top);
   // Keep x labels at least ~64px apart; the first and last always show.
@@ -193,14 +214,43 @@ export function RunwayProjection({
                 strokeDasharray="2 4"
               />
             )}
+            {budgetLine && (
+              <g>
+                <path
+                  d={path(budgetLine)}
+                  fill="none"
+                  stroke="var(--color-foreground)"
+                  strokeOpacity={0.55}
+                  strokeWidth={1}
+                  strokeDasharray="10 4 2 4"
+                />
+                <text
+                  x={x(Math.floor(last / 2))}
+                  y={y(budgetLine.points[Math.floor(last / 2)]?.balance ?? 0) - 6}
+                  textAnchor="middle"
+                  className="fill-[var(--color-foreground-muted)] font-mono text-[10px] uppercase tracking-[0.08em]"
+                >
+                  At budget
+                </text>
+              </g>
+            )}
             <path
-              d={path(projection)}
+              d={blue}
               fill="none"
               stroke="var(--color-brand)"
               strokeWidth={2.25}
               strokeDasharray="7 5"
               strokeLinejoin="round"
             />
+            {red && (
+              <path
+                d={red}
+                fill="none"
+                stroke="var(--color-status-red)"
+                strokeWidth={2.25}
+                strokeDasharray="7 5"
+              />
+            )}
 
             {projection.depletionIndex !== null ? (
               <g>

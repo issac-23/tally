@@ -30,7 +30,7 @@ describe("loadFinancialPicture", () => {
     expect(picture.recent[0].category).not.toBeNull();
     expect(picture.categorySlices.length).toBeGreaterThan(0);
     expect(picture.merchantSlices.length).toBeGreaterThan(0);
-    expect(picture.incomeSchedule).toHaveLength(13);
+    expect(picture.incomeSchedule).toHaveLength(25);
     expect(picture.spending.this_month).toBeGreaterThan(0);
   });
 

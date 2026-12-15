@@ -54,6 +54,12 @@ interface ProjectionExplorerProps {
  * different spend figure. Nothing is persisted and nothing is fetched. It
  * owns the runway figure as well as the chart, because both move with it.
  */
+const RANGES = [
+  [6, "6M"],
+  [12, "1Y"],
+  [24, "2Y"],
+] as const;
+
 export function ProjectionExplorer({
   savings,
   monthlyIncome,
@@ -64,6 +70,10 @@ export function ProjectionExplorer({
   hasSpendingData,
 }: ProjectionExplorerProps) {
   const [spend, setSpend] = useState(monthlyAvgSpend);
+  // 6M / 1Y / 2Y on a monthly window. Short runways get a day or week step
+  // chosen on the server, and the range row isn't offered for those.
+  const [horizon, setHorizon] = useState(scale.periods);
+  const view = scale.unit === "month" ? { ...scale, periods: horizon } : scale;
 
   const ceiling = useMemo(
     () => sliderCeiling(monthlyAvgSpend, monthlyIncome),
@@ -80,14 +90,14 @@ export function ProjectionExplorer({
     savings,
     incomeSchedule,
     monthlyAvgSpend,
-    scale
+    view
   );
 
   const runway = isExploring
     ? calculateRunway(savings, monthlyIncome, spend)
     : baseRunway;
   const projection = isExploring
-    ? projectSavings(savings, incomeSchedule, spend, scale)
+    ? projectSavings(savings, incomeSchedule, spend, view)
     : baseProjection;
 
   const delta = runwayDelta(
@@ -111,6 +121,13 @@ export function ProjectionExplorer({
   const magnitude = 10 ** Math.floor(Math.log10(top));
   const yMax =
     ([1, 2, 2.5, 5, 10].find((m) => m * magnitude >= top) ?? 10) * magnitude;
+
+  const budgetLine = projectSavings(
+    savings,
+    incomeSchedule,
+    baseRunway.monthly_budget_limit,
+    view
+  );
 
   const spendText = formatCurrency(isExploring ? spend : monthlyAvgSpend, {
     showCents: false,
@@ -157,7 +174,7 @@ export function ProjectionExplorer({
           {isExploring ? "With" : hasSpendingData ? "Based on" : "Assumes"}{" "}
           {formatCurrency(monthlyIncome)}/mo income and{" "}
           {hasSpendingData || isExploring ? `${spendText}/mo spending` : "no spending yet"}.
-          {isExploring && " The faint line is where you actually stand."}
+          {isExploring && " The faint line is where you actually stand."} The dash-dot rule is the recommended budget.
         </p>
 
         <RunwayProjection
@@ -165,6 +182,7 @@ export function ProjectionExplorer({
           monthLabels={monthLabels}
           yMax={yMax}
           baseline={isExploring ? baseProjection : null}
+          budgetLine={budgetLine}
           summary={summary}
           pen={{
             spend: isExploring ? spend : monthlyAvgSpend,
@@ -174,6 +192,30 @@ export function ProjectionExplorer({
             valueText: `${spendText} a month: ${runway.label}`,
           }}
         />
+
+        {scale.unit === "month" && (
+          <div
+            role="group"
+            aria-label="Projection range"
+            className="mt-1 flex items-center gap-1 pl-[52px]"
+          >
+            {RANGES.map(([months, label]) => (
+              <button
+                key={months}
+                type="button"
+                aria-pressed={horizon === months}
+                onClick={() => setHorizon(months)}
+                className={`touch-target inline-flex h-8 min-w-11 items-center justify-center rounded px-2 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${
+                  horizon === months
+                    ? "bg-[var(--color-foreground)] text-[var(--color-background)]"
+                    : "text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="text-sm text-[var(--color-foreground-muted)]">

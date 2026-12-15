@@ -52,7 +52,9 @@ const SPENDING_WINDOW_DAYS = 30;
 /** Twice the window, so the period comparison has a prior period to read. */
 const COMPARISON_WINDOW_DAYS = 60;
 const RECENT_COUNT = 5;
-const PROJECTION_MONTHS = 12;
+/** Income is scheduled this far ahead so the chart's 2Y range has real
+ *  income to walk; the runway and its own projection still use 12 months. */
+const PROJECTION_MONTHS = 24;
 
 export interface FinancialPicture {
   savings: number;

@@ -38,7 +38,11 @@ export function SavingsProjectionSection({
       incomeSchedule={incomeSchedule}
       monthlyAvgSpend={monthlyAvgSpend}
       scale={scale}
-      monthLabels={buildLabels(scale)}
+      // Labels for the longest range (2Y) on a monthly window; shorter
+      // ranges read the first entries.
+      monthLabels={buildLabels(
+        scale.unit === "month" ? { ...scale, periods: 24 } : scale
+      )}
       hasSpendingData={hasSpendingData}
     />
   );
@@ -55,7 +59,13 @@ function buildLabels(scale: ProjectionScale): string[] {
   for (let i = 1; i <= scale.periods; i++) {
     if (scale.unit === "month") {
       const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-      labels.push(d.toLocaleDateString("en-US", { month: "short" }));
+      // January carries the year so a 2Y range doesn't show two "Jan"s.
+      labels.push(
+        d.toLocaleDateString("en-US", {
+          month: "short",
+          year: d.getMonth() === 0 ? "2-digit" : undefined,
+        })
+      );
       continue;
     }
     // Step in whole days off today rather than adding months, so a window
