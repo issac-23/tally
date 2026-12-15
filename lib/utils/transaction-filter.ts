@@ -43,6 +43,11 @@ export function filterTransactions<T extends FilterableTransaction>(
   });
 }
 
+/** Total of the rows' amounts (they may arrive as numeric strings). */
+export function sumAmounts(transactions: { amount: number | string }[]): number {
+  return transactions.reduce((sum, t) => sum + Number(t.amount), 0);
+}
+
 function haystack(t: FilterableTransaction): string {
   // The category is on screen next to the merchant, so people type it
   // expecting it to work. "groceries" should find the groceries.

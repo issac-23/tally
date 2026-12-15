@@ -15,10 +15,9 @@ import {
   type TransactionInput,
 } from "@/lib/utils/transaction-input";
 import { stored, type StoreResult, type TransactionRecord } from "@/lib/store/types";
-import { logAndFail } from "@/lib/utils/errors";
 import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { seriesHead, seriesRetag, seriesWrites, type EndsOnWrite, type SeriesChange } from "./series";
-import { fail, failStore, ok, PAGES, type Store, type WriteResult } from "./write";
+import { fail, failStore, logStoreError, ok, PAGES, type Store, type WriteResult } from "./write";
 
 // The form defaults to the browser's today, which can be a day ahead of the
 // server's. A date is only "in the future" once no time zone has reached it.
@@ -81,11 +80,14 @@ export async function updateTransaction(
 
   // The store says whether anything matched, so a wrong id can't report
   // success against zero rows.
-  const updated = await store.transactions.update(userId, id, validated.fields);
+  // A row dated after its stop day resumes the series, and the DB refuses an end before the date.
+  const resumes = !!before.value?.ends_on && before.value.ends_on < validated.fields.date;
+  const updated = await store.transactions.update(userId, id, validated.fields, resumes);
   if (!updated.ok) return failStore("updateTransaction", updated.error, MESSAGES);
   if (!updated.value) return fail("That expense no longer exists.");
 
-  const was = before.value;
+  // A resumed row no longer carries its old stop, so it must not win a stop clash.
+  const was = before.value && resumes ? { ...before.value, ends_on: null } : before.value;
   const after = validated.fields;
   // Nothing joins, leaves or moves within a series unless its key or date changed.
   const oneOffs = was?.recurrence === "once" && after.recurrence === "once";
@@ -219,5 +221,5 @@ async function applyEnds(store: Store, userId: string, writes: EndsOnWrite[]): P
 }
 
 function logIfFailed(action: string, result: StoreResult<unknown>) {
-  if (!result.ok) logAndFail(action, result.error.kind === "failed" ? result.error.cause : result.error);
+  if (!result.ok) logStoreError(action, result.error);
 }

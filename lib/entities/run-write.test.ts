@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { today } from "@/lib/utils/calendar";
-import { DEMO_READ_ONLY } from "./write";
+import { DEMO_READ_ONLY, fail } from "./write";
 import { createTransaction } from "./transaction";
 
 const mocks = vi.hoisted(() => ({
@@ -58,5 +58,11 @@ describe("runWrite as a demo visitor", () => {
 
     expect(result.ok).toBe(false);
     expect(result).not.toEqual({ ok: false, error: DEMO_READ_ONLY });
+  });
+
+  it("passes a payload through on a failed result", async () => {
+    const result = await runWrite(async () => ({ ...fail("nope"), data: 7 }));
+
+    expect(result).toEqual({ ok: false, error: "nope", data: 7 });
   });
 });

@@ -41,14 +41,15 @@ const expense = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("categories", () => {
-  it("compares names exactly, like the unique index, not case-insensitively", async () => {
+  it("compares names ignoring case, like the unique index on lower(name)", async () => {
     const { store } = setup();
     expect((await store.categories.add(ME, { name: "Pets", color: "#112233" })).ok).toBe(true);
-    expect((await store.categories.add(ME, { name: "pets", color: "#112233" })).ok).toBe(true);
-    expect(await store.categories.add(ME, { name: "Pets", color: "#112233" })).toEqual({
-      ok: false,
-      error: { kind: "duplicate" },
-    });
+    for (const name of ["Pets", "pets"]) {
+      expect(await store.categories.add(ME, { name, color: "#112233" })).toEqual({
+        ok: false,
+        error: { kind: "duplicate" },
+      });
+    }
   });
 
   it("lets two users share a name", async () => {

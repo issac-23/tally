@@ -5,6 +5,8 @@ import { today as todayIn } from "@/lib/utils/calendar";
 import { recurrenceOption, stoppedOn } from "@/lib/utils/recurrence";
 import { seriesHead } from "@/lib/entities/series";
 import { RepeatControl } from "@/components/forms/repeat-control";
+import { fixturesEnabled } from "@/lib/supabase/server";
+import { isUuid } from "@/lib/utils/input";
 import { orThrow } from "@/lib/store/types";
 import { ExpenseForm } from "@/components/forms/expense-form";
 
@@ -14,9 +16,14 @@ export default async function EditTransactionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-
   const session = await requireSession();
   const { user, store } = session;
+
+  // Postgres throws on a non-uuid id, which would show the load-error page.
+  // Only the demo store and the dev fixtures use their own readable ids.
+  if (!isUuid(id) && session.kind !== "demo" && !fixturesEnabled()) {
+    notFound();
+  }
 
   // Both reads are independent, so pay for one round trip rather than two.
   const [transactionResult, categoriesResult] = await Promise.all([
@@ -70,6 +77,7 @@ export default async function EditTransactionPage({
           <ExpenseForm
             categories={categories}
             transaction={transaction}
+            today={today}
           />
           {standsForSeries && <RepeatControl id={transaction.id} endedOn={endedOn} />}
         </div>

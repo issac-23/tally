@@ -8,7 +8,7 @@
  * not a time series, so projecting forward is the only honest direction.
  */
 
-import { DAYS_PER_MONTH } from "./calendar";
+import { DAYS_PER_MONTH, addDays, formatDayKey, today } from "./calendar";
 
 export interface ProjectionPoint {
   /**
@@ -145,4 +145,45 @@ export function projectSavings(
     depletionIndex: depletionMonth === null ? null : depletionMonth / periodMonths,
     periodMonths,
   };
+}
+
+/**
+ * "Today, May, Jun, Jul..." for a monthly window, "Today, Oct 3, Oct 6..." for the
+ * finer ones. Built on the server so the labels are stable on first paint.
+ */
+export function buildLabels(
+  scale: ProjectionScale,
+  now: Date,
+  timeZone?: string
+): string[] {
+  const todayKey = today(now, timeZone);
+  const [year, month] = todayKey.split("-").map(Number);
+  const labels = ["Today"];
+
+  for (let i = 1; i <= scale.periods; i++) {
+    if (scale.unit === "month") {
+      // First of the month i months on; Date.UTC rolls the year over.
+      const first = new Date(Date.UTC(year, month - 1 + i, 1))
+        .toISOString()
+        .slice(0, 10);
+      // Past the first year, labels carry the year so a 2Y range doesn't
+      // show two "Dec"s.
+      labels.push(
+        formatDayKey(first, {
+          month: "short",
+          year: i > 12 ? "2-digit" : undefined,
+        })
+      );
+      continue;
+    }
+    // Step in whole days off today rather than adding months, so a window
+    // that starts on the 31st doesn't roll into the month after next.
+    labels.push(
+      formatDayKey(
+        addDays(todayKey, Math.round(i * scale.periodMonths * DAYS_PER_MONTH))
+      )
+    );
+  }
+
+  return labels;
 }

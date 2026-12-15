@@ -155,7 +155,9 @@ export interface Store {
     update(
       userId: string,
       id: string,
-      fields: TransactionFields
+      fields: TransactionFields,
+      /** Drop the row's end date in the same write: a date after it resumes the series. */
+      clearEnd?: boolean
     ): Promise<StoreResult<boolean>>;
     /** Removing an expense that isn't there is not an error. */
     remove(userId: string, id: string): Promise<StoreResult<void>>;
@@ -189,6 +191,11 @@ export function storeFailed(error: StoreError): StoreResult<never> {
   return { ok: false, error };
 }
 
+/** What to log for a store error: the underlying cause when there is one. */
+export function storeCause(error: StoreError): unknown {
+  return error.kind === "failed" ? error.cause : error;
+}
+
 /**
  * The value, or throw. For a page, where a failed read goes to the error
  * boundary and not to an empty state that looks like real data.
@@ -198,6 +205,6 @@ export function orThrow<T>(result: StoreResult<T>): T {
   const { error } = result;
   throw new Error(
     error.kind === "failed" ? "A database read failed." : `A database read failed: ${error.kind}.`,
-    { cause: error.kind === "failed" ? error.cause : undefined }
+    { cause: error.kind === "failed" ? storeCause(error) : undefined }
   );
 }

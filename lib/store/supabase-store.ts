@@ -9,6 +9,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { orderNewestFirst } from "@/lib/store/transaction-order";
 import type { IncomeFields } from "@/lib/utils/income";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
@@ -290,50 +291,35 @@ export function createSupabaseStore(client: SupabaseClient): Store {
       listAll() {
         return pagedRows(
           () =>
-            client
-              .from("transactions")
-              .select(TRANSACTION_COLUMNS)
-              .order("date", { ascending: false })
-              .order("created_at", { ascending: false })
-              .order("id", { ascending: false }),
+            orderNewestFirst(
+              client.from("transactions").select(TRANSACTION_COLUMNS)
+            ),
           toTransaction
         );
       },
       listSince(day) {
         return pagedRows(
           () =>
-            client
-              .from("transactions")
-              .select(TRANSACTION_COLUMNS)
-              .gte("date", day)
-              .order("date", { ascending: false })
-              .order("created_at", { ascending: false })
-              .order("id", { ascending: false }),
+            orderNewestFirst(
+              client.from("transactions").select(TRANSACTION_COLUMNS).gte("date", day)
+            ),
           toTransaction
         );
       },
       listRecurring() {
         return pagedRows(
           () =>
-            client
-              .from("transactions")
-              .select(TRANSACTION_COLUMNS)
-              .neq("recurrence", "once")
-              .order("date", { ascending: false })
-              .order("created_at", { ascending: false })
-              .order("id", { ascending: false }),
+            orderNewestFirst(
+              client.from("transactions").select(TRANSACTION_COLUMNS).neq("recurrence", "once")
+            ),
           toTransaction
         );
       },
       listRecent(count) {
         return rows(
-          client
-            .from("transactions")
-            .select(TRANSACTION_COLUMNS)
-            .order("date", { ascending: false })
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .limit(count),
+          orderNewestFirst(
+            client.from("transactions").select(TRANSACTION_COLUMNS)
+          ).limit(count),
           toTransaction
         );
       },
@@ -356,12 +342,12 @@ export function createSupabaseStore(client: SupabaseClient): Store {
           client.from("transactions").insert(rows.map((fields) => ({ user_id: userId, ...fields })))
         );
       },
-      async update(userId, id, fields: TransactionFields) {
+      async update(userId, id, fields: TransactionFields, clearEnd) {
         // Without .select() a wrong id would report success against zero rows.
         const { data, error } = await client
           .from("transactions")
           // A one-off has nothing to end (transactions_ends_on_check).
-          .update(fields.recurrence === "once" ? { ...fields, ends_on: null } : fields)
+          .update(fields.recurrence === "once" || clearEnd ? { ...fields, ends_on: null } : fields)
           .eq("id", id)
           .eq("user_id", userId)
           .select("id");

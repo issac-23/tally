@@ -10,7 +10,7 @@
  * without mocking the session or `next/cache`.
  */
 
-import type { Store, StoreError } from "@/lib/store/types";
+import { storeCause, type Store, type StoreError } from "@/lib/store/types";
 import { CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { logAndFail } from "@/lib/utils/errors";
 
@@ -25,9 +25,10 @@ export interface Refresh {
   type?: "page" | "layout";
 }
 
-export type WriteResult =
-  | { ok: true; refresh: Refresh[] }
-  | { ok: false; error: string };
+/** `data` is an optional payload a write hands back to its action, win or lose. */
+export type WriteResult<T = never> =
+  | { ok: true; refresh: Refresh[]; data?: T }
+  | { ok: false; error: string; data?: T };
 
 export const NOT_SIGNED_IN = "You're not signed in.";
 
@@ -77,5 +78,10 @@ export function failStore(
   if (error.kind === "not-migrated" && messages.notMigrated) return fail(messages.notMigrated);
   if (error.kind === "category-unavailable") return fail(CATEGORY_UNAVAILABLE_MESSAGE);
   if (error.kind === "read-only") return fail(DEMO_READ_ONLY);
-  return { ok: false, ...logAndFail(action, error.kind === "failed" ? error.cause : error) };
+  return { ok: false, ...logAndFail(action, storeCause(error)) };
+}
+
+/** Log a store error and carry on: the write that hit it still counts as done (log, don't fail). */
+export function logStoreError(action: string, error: StoreError): void {
+  logAndFail(action, storeCause(error));
 }

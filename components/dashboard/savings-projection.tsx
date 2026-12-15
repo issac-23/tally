@@ -1,10 +1,4 @@
-import {
-  DAYS_PER_MONTH,
-  addDays,
-  formatDayKey,
-  today,
-} from "@/lib/utils/calendar";
-import type { ProjectionScale } from "@/lib/utils/projection";
+import { buildLabels, type ProjectionScale } from "@/lib/utils/projection";
 import { ProjectionExplorer } from "@/components/dashboard/projection-explorer";
 
 interface SavingsProjectionSectionProps {
@@ -20,11 +14,13 @@ interface SavingsProjectionSectionProps {
   updatedAt: string;
   /** Demo data: the stamp says so instead of claiming an update. */
   sample?: boolean;
+  /** The viewer's zone, so the first month label is their month, not the server's. */
+  timeZone?: string;
 }
 
 /**
  * Server wrapper. Its only job is to pick the window and build its labels off
- * the server's clock so first paint is stable, then hand the numbers to the
+ * the viewer's clock so first paint is stable, then hand the numbers to the
  * client explorer — which owns the card, because everything in it (the
  * caption included) has to move with the pen.
  *
@@ -41,9 +37,12 @@ export function SavingsProjectionSection({
   hasSpendingData = true,
   updatedAt,
   sample = false,
+  timeZone,
 }: SavingsProjectionSectionProps) {
   return (
     <ProjectionExplorer
+      // The slider seeds from this once; a new burn rate must reseed it.
+      key={monthlyAvgSpend}
       savings={savings}
       monthlyIncome={monthlyIncome}
       incomeSchedule={incomeSchedule}
@@ -52,48 +51,13 @@ export function SavingsProjectionSection({
       // Labels for the longest range (2Y) on a monthly window; shorter
       // ranges read the first entries.
       monthLabels={buildLabels(
-        scale.unit === "month" ? { ...scale, periods: 24 } : scale
+        scale.unit === "month" ? { ...scale, periods: 24 } : scale,
+        new Date(),
+        timeZone
       )}
       hasSpendingData={hasSpendingData}
       updatedAt={updatedAt}
       sample={sample}
     />
   );
-}
-
-/**
- * "Today, May, Jun, Jul..." for a monthly window, "Today, Oct 3, Oct 6..." for the
- * finer ones. Server-rendered so the labels are stable on first paint.
- */
-function buildLabels(scale: ProjectionScale): string[] {
-  const todayKey = today();
-  const [year, month] = todayKey.split("-").map(Number);
-  const labels = ["Today"];
-
-  for (let i = 1; i <= scale.periods; i++) {
-    if (scale.unit === "month") {
-      // First of the month i months on; Date.UTC rolls the year over.
-      const first = new Date(Date.UTC(year, month - 1 + i, 1))
-        .toISOString()
-        .slice(0, 10);
-      // Past the first year, labels carry the year so a 2Y range doesn't
-      // show two "Dec"s.
-      labels.push(
-        formatDayKey(first, {
-          month: "short",
-          year: i > 12 ? "2-digit" : undefined,
-        })
-      );
-      continue;
-    }
-    // Step in whole days off today rather than adding months, so a window
-    // that starts on the 31st doesn't roll into the month after next.
-    labels.push(
-      formatDayKey(
-        addDays(todayKey, Math.round(i * scale.periodMonths * DAYS_PER_MONTH))
-      )
-    );
-  }
-
-  return labels;
 }

@@ -96,6 +96,7 @@ export default async function DashboardPage() {
               timeZone,
             })}
             sample={session.kind === "demo"}
+            timeZone={timeZone}
           />
         </div>
 

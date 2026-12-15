@@ -486,3 +486,44 @@ describe("keeping a stop when an edit brings an end date into a series", () => {
     expect(await monthly(store, "2026-11-20")).toBe(0);
   });
 });
+
+// Failure modes of editing a stopped row's own date (transactions_ends_on_check):
+// - moved past its stop day: the row is dated after the end, so it resumes the series
+// - moved but still on or before the stop day: keeps the stop
+describe("editing the date of a stopped row", () => {
+  const STOP = "2026-11-10";
+  const edit = (date: string) => ({ ...fields("Netflix"), date });
+
+  it("resumes the series when the date moves past the stop day", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "t3", edit("2026-11-20"));
+    expect(result.ok).toBe(true);
+    expect(data.transactions.find((t) => t.id === "t3")).toMatchObject({ date: "2026-11-20", ends_on: null });
+    expect(await monthly(store, "2026-11-27")).toBe(15);
+  });
+
+  it("carries the other series' stop when the resumed row joins it", async () => {
+    const { store, data } = seed();
+    data.transactions.push({
+      ...data.transactions[0],
+      id: "h1",
+      merchant: "Hulu",
+      date: "2026-10-05",
+      ends_on: "2026-12-01",
+    });
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "t3", { ...fields("Hulu"), date: "2026-11-20" });
+    expect(result.ok).toBe(true);
+    expect(data.transactions.find((t) => t.id === "t3")).toMatchObject({ ends_on: "2026-12-01" });
+    expect(data.transactions.find((t) => t.id === "h1")).toMatchObject({ ends_on: null });
+  });
+
+  it("keeps the stop when the date stays on or before it", async () => {
+    const { store, data } = seed();
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "t3", edit("2026-11-10"));
+    expect(result.ok).toBe(true);
+    expect(data.transactions.find((t) => t.id === "t3")).toMatchObject({ date: "2026-11-10", ends_on: STOP });
+  });
+});

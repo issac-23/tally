@@ -24,6 +24,7 @@
  * way of it.
  */
 
+import { newestFirst } from "@/lib/store/transaction-order";
 import type { IncomeFields } from "@/lib/utils/income";
 import { INCOME_RECURRENCE_OPTIONS } from "@/lib/utils/income";
 import {
@@ -247,14 +248,6 @@ export function createMemoryStore(options: MemoryOptions): Store {
   const mine = <T extends { user_id: string }>(rows: T[]) =>
     rows.filter((row) => row.user_id === viewerId);
 
-  // date, created_at, id, all descending, as the Supabase store orders them.
-  const newestFirst = (a: TransactionRow, b: TransactionRow) =>
-    a.date !== b.date
-      ? a.date < b.date ? 1 : -1
-      : a.created_at !== b.created_at
-        ? a.created_at < b.created_at ? 1 : -1
-        : a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
-
   /** transactions_ and budgets_category_ownership: a preset, or one of the writer's own. */
   function categoryUsable(userId: string, categoryId: string | null): boolean {
     if (categoryId === null) return true;
@@ -420,8 +413,12 @@ export function createMemoryStore(options: MemoryOptions): Store {
           }
           // categories_name_length is a looser backstop than the app's 32.
           if (textLength(fields.name) > 50) return violates("categories_name_length");
-          // unique (user_id, name), compared exactly like Postgres does.
-          if (data.categories.some((c) => c.user_id === userId && c.name === fields.name)) {
+          // unique (user_id, lower(name)), migration 014.
+          if (
+            data.categories.some(
+              (c) => c.user_id === userId && c.name.toLowerCase() === fields.name.toLowerCase()
+            )
+          ) {
             return storeFailed({ kind: "duplicate" });
           }
           data.categories.push({
@@ -506,6 +503,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
         read(() =>
           mine(data.transactions)
             .filter((t) => t.date >= day)
+            .sort(newestFirst)
             .map(transactionRecord)
         ),
 
@@ -573,7 +571,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
           return stored(undefined);
         }),
 
-      update: (userId, id, fields) =>
+      update: (userId, id, fields, clearEnd) =>
         write(userId, () => {
           const row = data.transactions.find((t) => t.id === id && t.user_id === userId);
           if (!row) return stored(false);
@@ -586,7 +584,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
           }
           const bad = transactionViolation(fields);
           if (bad) return bad;
-          const endsOn = fields.recurrence === "once" ? null : (row.ends_on ?? null);
+          const endsOn = fields.recurrence === "once" || clearEnd ? null : (row.ends_on ?? null);
           if (endsOn !== null && endsOn < fields.date) return violates("transactions_ends_on_check");
           Object.assign(row, fields, { amount: cents(fields.amount) });
           row.ends_on = endsOn;
