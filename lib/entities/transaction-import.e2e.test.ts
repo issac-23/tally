@@ -604,3 +604,13 @@ describe("the demo", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });
+
+describe("unnamed repeating rows", () => {
+  // Adding them one by one refuses the second (#230); an import keeps joining.
+  it("imports two at different amounts in one series", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const file = csv("2026-10-01,15.99,Food,,Streaming,monthly", "2026-10-02,9.99,Food,,Music,monthly");
+    expect(await importTransactions(target, USER, file)).toMatchObject({ ok: true, added: 2 });
+    expect(await all(target)).toHaveLength(2);
+  });
+});

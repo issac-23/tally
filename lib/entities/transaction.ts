@@ -12,6 +12,7 @@ import { seriesKey } from "@/lib/utils/recurrence";
 import { MAX_TRANSACTIONS, rowLimitMessage } from "@/lib/utils/limits";
 import {
   validateTransactionInput,
+  type TransactionFields,
   type TransactionInput,
 } from "@/lib/utils/transaction-input";
 import { stored, type StoreResult, type TransactionRecord } from "@/lib/store/types";
@@ -29,6 +30,24 @@ const MESSAGES = {
   rowLimit: rowLimitMessage(MAX_TRANSACTIONS, "expenses"),
 };
 
+export const UNNAMED_SERIES_MESSAGE =
+  "You already have an unnamed repeating expense like this at a different amount. Add a merchant to one of them so they're counted separately, or edit the existing one if its price changed.";
+
+/** A series is keyed on merchant, so with none two expenses in a category share one. */
+function unnamedRepeating(fields: TransactionFields): boolean {
+  return fields.recurrence !== "once" && !(fields.merchant ?? "").trim();
+}
+
+/**
+ * Whether the series `fields` would join is at another amount now, so it's
+ * likely a different expense that would hide inside it (#230). Its newest
+ * row is the current price, so a past price rise doesn't count.
+ */
+function differsFromSeries(rows: TransactionRecord[], fields: TransactionFields): boolean {
+  const head = seriesHead(rows, fields);
+  return !!head && Math.round(Number(head.amount) * 100) !== Math.round(fields.amount * 100);
+}
+
 export async function createTransaction(
   store: Store,
   userId: string,
@@ -44,6 +63,9 @@ export async function createTransaction(
   // Read before adding: add doesn't say which row it made.
   const series = validated.fields.recurrence === "once" ? null : await store.transactions.listRecurring();
   const was = series?.ok ? seriesHead(series.value, validated.fields) : undefined;
+  if (series?.ok && unnamedRepeating(validated.fields) && differsFromSeries(series.value, validated.fields)) {
+    return fail(UNNAMED_SERIES_MESSAGE);
+  }
 
   const added = await store.transactions.add(userId, validated.fields);
   if (!added.ok) return failStore("createTransaction", added.error, MESSAGES);
@@ -77,6 +99,15 @@ export async function updateTransaction(
 
   const before = await store.transactions.get(userId, id);
   if (!before.ok) return failStore("updateTransaction", before.error, MESSAGES);
+
+  // Only a row joining another series can merge two expenses; a price change
+  // within its own series is how a price rise is recorded.
+  if (before.value && seriesKey(before.value) !== seriesKey(validated.fields) && unnamedRepeating(validated.fields)) {
+    const rows = await store.transactions.listRecurring();
+    if (rows.ok && differsFromSeries(rows.value.filter((t) => t.id !== id), validated.fields)) {
+      return fail(UNNAMED_SERIES_MESSAGE);
+    }
+  }
 
   // The store says whether anything matched, so a wrong id can't report
   // success against zero rows.

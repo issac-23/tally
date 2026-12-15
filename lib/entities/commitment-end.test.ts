@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { createMemoryStore, type MemoryData } from "@/lib/store/memory-store";
 import { recurringMonthlyTotal } from "@/lib/utils/recurrence";
-import { createTransaction, deleteTransaction, resumeRecurring, stopRecurring, updateTransaction } from "./transaction";
+import {
+  createTransaction,
+  deleteTransaction,
+  resumeRecurring,
+  stopRecurring,
+  UNNAMED_SERIES_MESSAGE,
+  updateTransaction,
+} from "./transaction";
 import type { Store } from "./write";
 import { presetCategory, USER } from "@/lib/test-support";
 
@@ -525,5 +532,102 @@ describe("editing the date of a stopped row", () => {
     const result = await updateTransaction(store, USER, "t3", edit("2026-11-10"));
     expect(result.ok).toBe(true);
     expect(data.transactions.find((t) => t.id === "t3")).toMatchObject({ date: "2026-11-10", ends_on: STOP });
+  });
+});
+
+// A series is keyed on recurrence, category and merchant, so with no merchant
+// two different repeating expenses in one category merge and one stops
+// counting (#230). A new or edited unnamed row at a different amount than its
+// series is refused instead. Ways that could go wrong:
+// - a second unnamed expense at another amount still joins silently
+// - a null, empty or whitespace-only merchant slips past as named
+// - the same bill logged again (same amount, any note) is refused
+// - the same bill logged at its current price after a past price rise is
+//   refused because an older row has the old price
+// - a named, other-category, other-recurrence or one-off row is refused
+// - a stopped series lets a different expense join and take its stop
+// - an edit that makes a row join (one-off made repeating, merchant cleared,
+//   category changed) slips past, or saves before refusing
+// - editing the price of a row already in the series, or an unrelated field
+//   of an already-merged series, starts failing
+// - an import is blocked (it writes through addMany, not createTransaction)
+describe("a repeating expense with no merchant", () => {
+  const STOP = "2026-11-27";
+  function seedUnnamed(): { store: Store; data: MemoryData } {
+    const seeded = seed();
+    for (const t of seeded.data.transactions) t.merchant = null;
+    return seeded;
+  }
+  const unnamed = (over: Record<string, unknown> = {}) => ({ ...fields(null), date: "2026-11-10", ...over });
+  const refused = { ok: false, error: UNNAMED_SERIES_MESSAGE };
+
+  it("refuses one at another amount than the unnamed series it would join", async () => {
+    const { store, data } = seedUnnamed();
+    expect(await createTransaction(store, USER, unnamed({ amount: 10 }))).toEqual(refused);
+    expect(data.transactions).toHaveLength(3);
+  });
+
+  it("treats an empty or blank merchant as no merchant", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions[2].merchant = "  ";
+    expect(await createTransaction(store, USER, unnamed({ amount: 10, merchant: "" }))).toEqual(refused);
+    expect(await createTransaction(store, USER, unnamed({ amount: 10, merchant: "   " }))).toEqual(refused);
+  });
+
+  it("refuses joining a stopped series too", async () => {
+    const { store } = seedUnnamed();
+    await stopRecurring(store, USER, "t3", STOP);
+    expect(await createTransaction(store, USER, unnamed({ amount: 10 }))).toEqual(refused);
+  });
+
+  it("lets the same bill be logged again, whatever the note", async () => {
+    const { store } = seedUnnamed();
+    const result = await createTransaction(store, USER, unnamed({ description: "December", date: "2026-12-01" }));
+    expect(result.ok).toBe(true);
+    expect(await monthly(store, "2026-12-02")).toBe(15);
+  });
+
+  it("lets the current price be logged after a past price rise", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions[2].amount = 20;
+    expect((await createTransaction(store, USER, unnamed({ amount: 20, date: "2026-12-01" }))).ok).toBe(true);
+  });
+
+  it("lets a named, other-category, other-recurrence or one-off row through", async () => {
+    const { store } = seedUnnamed();
+    for (const over of [
+      { merchant: "Spotify" },
+      { category_id: "cat-other" },
+      { recurrence: "weekly" },
+      { recurrence: "once" },
+    ]) {
+      expect((await createTransaction(store, USER, unnamed({ amount: 10, ...over }))).ok).toBe(true);
+    }
+  });
+
+  it("refuses an edit that makes a row join at another amount, and saves nothing", async () => {
+    for (const over of [{ recurrence: "once" }, { merchant: "Spotify" }, { category_id: "cat-other" }]) {
+      const { store, data } = seedUnnamed();
+      data.transactions.push({ ...data.transactions[0], id: "x", amount: 10, date: "2026-11-10", ...over });
+      const before = structuredClone(data.transactions);
+      expect(await updateTransaction(store, USER, "x", unnamed({ amount: 10 }))).toEqual(refused);
+      expect(data.transactions).toEqual(before);
+    }
+  });
+
+  it("lets a row already in the series change its price", async () => {
+    const { store, data } = seedUnnamed();
+    expect((await updateTransaction(store, USER, "t3", unnamed({ amount: 20, date: "2026-11-01" }))).ok).toBe(true);
+    expect(data.transactions.map((t) => t.amount)).toEqual([15, 15, 20]);
+    const only = seedUnnamed();
+    only.data.transactions.splice(0, 2);
+    expect((await updateTransaction(only.store, USER, "t3", unnamed({ amount: 20, date: "2026-11-01" }))).ok).toBe(true);
+  });
+
+  it("lets an unrelated field of an already-merged series be edited", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions[1].amount = 10;
+    const result = await updateTransaction(store, USER, "t3", unnamed({ description: "note", date: "2026-11-01" }));
+    expect(result.ok).toBe(true);
   });
 });
