@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Repeat, Search, SearchX } from "lucide-react";
 import {
   TransactionRow,
@@ -15,6 +15,7 @@ import {
   filterTransactions,
   type TransactionFilter,
 } from "@/lib/utils/transaction-filter";
+import { limitGroups, PAGE_SIZE } from "@/lib/utils/transaction-paging";
 
 interface TransactionBrowserProps {
   transactions: TransactionRowData[];
@@ -39,11 +40,23 @@ function usedCategories(transactions: TransactionRowData[]) {
  * concern — no round trip, and it stays responsive while typing.
  */
 export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
-  const [filter, setFilter] = useState<TransactionFilter>(EMPTY_FILTER);
+  const [filter, setFilterState] = useState<TransactionFilter>(EMPTY_FILTER);
+  const setFilter = (f: TransactionFilter) => {
+    setFilterState(f);
+    setLimit(PAGE_SIZE);
+  };
+
+  // Rendering is capped (see PAGE_SIZE); filtering still runs over every row.
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const deferredFilter = useDeferredValue(filter);
 
   const visible = useMemo(
-    () => filterTransactions(transactions, filter),
-    [transactions, filter]
+    () => filterTransactions(transactions, deferredFilter),
+    [transactions, deferredFilter]
+  );
+  const page = useMemo(
+    () => limitGroups(groupByMonth(visible), limit),
+    [visible, limit]
   );
   const categories = useMemo(() => usedCategories(transactions), [transactions]);
   const visibleTotal = visible.reduce((sum, t) => sum + Number(t.amount), 0);
@@ -123,7 +136,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
       {visible.length === 0 && <NoMatches onClear={() => setFilter(EMPTY_FILTER)} />}
 
       <div className="space-y-6">
-        {groupByMonth(visible).map((group) => (
+        {page.groups.map((group) => (
           <section key={group.key} className="space-y-2">
             <div className="flex items-baseline justify-between gap-3 px-1">
               <h2 className="label-mono label-bracket text-[var(--color-foreground)]">
@@ -146,6 +159,21 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
           </section>
         ))}
       </div>
+
+      {page.remaining > 0 && (
+        <div className="flex flex-col items-center gap-2">
+          <p className="label-mono">
+            Showing {page.shown} of {visible.length}
+          </p>
+          <button
+            type="button"
+            onClick={() => setLimit(limit + PAGE_SIZE)}
+            className="min-h-11 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 font-mono text-xs font-medium uppercase tracking-wider text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
+          >
+            Show more ({Math.min(PAGE_SIZE, page.remaining)} of {page.remaining} remaining)
+          </button>
+        </div>
+      )}
     </div>
   );
 }
