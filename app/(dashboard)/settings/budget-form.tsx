@@ -19,9 +19,7 @@ export function BudgetForm({ rows }: { rows: BudgetRow[] }) {
   return (
     <ul className="space-y-3">
       {rows.map((r) => (
-        // Keyed on the saved amount so the input resets to the server's value
-        // after a save or a clear.
-        <BudgetRowForm key={`${r.categoryId}:${r.amount}`} row={r} />
+        <BudgetRowForm key={r.categoryId} row={r} />
       ))}
     </ul>
   );
@@ -30,6 +28,13 @@ export function BudgetForm({ rows }: { rows: BudgetRow[] }) {
 function BudgetRowForm({ row }: { row: BudgetRow }) {
   const inputId = useId();
   const [value, setValue] = useState(row.amount === null ? "" : String(row.amount));
+  // Follow the server's amount after a save or clear without remounting, so
+  // focus and the "Saved" note survive.
+  const [prevAmount, setPrevAmount] = useState(row.amount);
+  if (row.amount !== prevAmount) {
+    setPrevAmount(row.amount);
+    setValue(row.amount === null ? "" : String(row.amount));
+  }
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();

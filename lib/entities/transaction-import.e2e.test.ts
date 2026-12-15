@@ -400,6 +400,73 @@ describe("a large import", () => {
     expect(stops.map((t) => [t.date, t.ends_on])).toEqual([[day(MAX_IMPORT_ROWS - 1), "2025-01-01"]]);
   });
 
+  // Issue #237: a lost stop can't be repaired by a re-run, which skips the rows as duplicates.
+  const gymStopped = () => [
+    { ...row({ date: "2018-12-01", amount: 9, category_id: "home", merchant: "Gym", recurrence: "monthly" }), ends_on: "2025-01-01" },
+  ];
+  const gymFile = csv("2024-03-01,1.00,Housing,Gym,,monthly", "2024-03-01,2.00,Food,,x,once");
+  const failed = { ok: false as const, error: { kind: "failed" as const, cause: "connection reset" } };
+
+  it("adds nothing when the series can't be read, so no stop is lost", async () => {
+    const target = store(TARGET_CATEGORIES, gymStopped());
+    const flaky: Store = {
+      ...target,
+      transactions: { ...target.transactions, listRecurring: () => Promise.resolve(failed) },
+    };
+
+    expect(await importTransactions(flaky, USER, gymFile)).toEqual({
+      ok: false,
+      added: 0,
+      duplicates: 0,
+      rejected: [],
+      error: GENERIC_ERROR,
+    });
+    expect(await all(target)).toHaveLength(1);
+
+    // With the read back, the same file imports and carries the stop.
+    expect(await importTransactions(target, USER, gymFile)).toMatchObject({ ok: true, added: 2 });
+    expect((await all(target)).filter((t) => t.ends_on).map((t) => t.date)).toEqual(["2024-03-01"]);
+  });
+
+  it("saves the rows but says so when the stop couldn't be carried", async () => {
+    const target = store(TARGET_CATEGORIES, gymStopped());
+    const flaky: Store = {
+      ...target,
+      transactions: { ...target.transactions, setEndsOn: () => Promise.resolve(failed) },
+    };
+
+    expect(await importTransactions(flaky, USER, gymFile)).toEqual({
+      ok: true,
+      added: 2,
+      duplicates: 0,
+      rejected: [],
+      carryFailed: true,
+    });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("still flags a failed carry when a later chunk fails", async () => {
+    const target = store(TARGET_CATEGORIES, gymStopped());
+    const file = csv(
+      ...Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => `2024-03-01,${(i + 1).toFixed(2)},Housing,Gym,,monthly`)
+    );
+    const { store: counting } = counted(target, { addMany: (call) => call === 2 });
+    let writes = 0;
+    const flaky: Store = {
+      ...counting,
+      transactions: {
+        ...counting.transactions,
+        setEndsOn: (...args) => (writes++ === 0 ? Promise.resolve(failed) : counting.transactions.setEndsOn(...args)),
+      },
+    };
+
+    expect(await importTransactions(flaky, USER, file)).toMatchObject({
+      ok: false,
+      added: IMPORT_CHUNK_SIZE,
+      carryFailed: true,
+    });
+  });
+
   it("carries the stop for the chunks that went in when a later chunk fails", async () => {
     const target = store(TARGET_CATEGORIES, [
       { ...row({ date: "2018-12-01", amount: 9, category_id: "home", merchant: "Gym", recurrence: "monthly" }), ends_on: "2025-01-01" },

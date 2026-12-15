@@ -23,7 +23,7 @@ export function validateCategoryInput(
 ): CategoryValidation {
   const trimmed = name.trim();
 
-  if (trimmed.length < MIN_NAME_LENGTH) {
+  if (textLength(trimmed) < MIN_NAME_LENGTH) {
     return { ok: false, error: `Category name must be at least ${MIN_NAME_LENGTH} characters.` };
   }
   if (textLength(trimmed) > MAX_CATEGORY_NAME_LENGTH) {

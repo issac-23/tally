@@ -61,6 +61,8 @@ export interface ImportResult {
   rejected: ImportRejection[];
   /** The line the import stopped at, when a write failed part way. */
   stoppedAt?: number;
+  /** The rows saved but a stopped series' stop may not have moved onto its new row. */
+  carryFailed?: boolean;
   error?: string;
 }
 
@@ -166,12 +168,14 @@ export async function importTransactions(
   const { toAdd, duplicates, rejected } = planned;
 
   let added = 0;
+  let carryFailed = false;
   const stop = (line: number, error: string): ImportResult => ({
     ok: false,
     added,
     duplicates,
     rejected,
     stoppedAt: line,
+    ...(carryFailed && { carryFailed }),
     // Nothing written means nothing to explain beyond the reason.
     error:
       added === 0
@@ -191,11 +195,13 @@ export async function importTransactions(
     checked.add(row.category_id);
   }
 
-  // The row holding each stopped series' stop, by series. A failed read
-  // leaves stops where they are, as createTransaction does.
+  // The row holding each stopped series' stop, by series. Without the read a
+  // stop couldn't be carried and a re-run would skip the rows, so write nothing.
   const recurring = await store.transactions.listRecurring();
-  if (!recurring.ok) failStore("importTransactions series", recurring.error);
-  const series = recurring.ok ? recurring.value : [];
+  if (!recurring.ok) {
+    return { ...readFailed("importTransactions series", recurring.error), added: 0, duplicates: 0, rejected: [] };
+  }
+  const series = recurring.value;
   const stops = new Map<string, TransactionRecord>();
   for (const t of series) {
     // An end date left on an older row isn't the series' stop.
@@ -217,11 +223,12 @@ export async function importTransactions(
     // resumed: a re-run skips these rows as duplicates and wouldn't carry it.
     const touched = [...new Set(chunk.map(seriesKey))].filter((key) => stops.has(key));
     if (touched.length > 0) {
-      const held = await carryStops(store, userId, touched.map((key) => stops.get(key)!));
-      touched.forEach((key, n) => stops.set(key, held[n]));
+      const { holders, failed } = await carryStops(store, userId, touched.map((key) => stops.get(key)!));
+      touched.forEach((key, n) => stops.set(key, holders[n]));
+      if (failed) carryFailed = true;
     }
   }
-  return { ok: true, added, duplicates, rejected };
+  return carryFailed ? { ok: true, added, duplicates, rejected, carryFailed } : { ok: true, added, duplicates, rejected };
 }
 
 /** The row as the store takes it, without the preview's extras. */
