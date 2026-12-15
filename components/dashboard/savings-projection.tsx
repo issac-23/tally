@@ -9,7 +9,7 @@ interface SavingsProjectionSectionProps {
   monthlyIncome: number;
   incomeSchedule: number[];
   monthlyAvgSpend: number;
-  /** See RunwayCard — no spending logged means no honest projection. */
+  /** See RunwayFigure — no spending logged means no honest projection. */
   hasSpendingData?: boolean;
 }
 

@@ -73,7 +73,9 @@ export function ProjectionExplorer({
   const [spend, setSpend] = useState(monthlyAvgSpend);
   // 6M / 1Y / 2Y on a monthly window. Short runways get a day or week step
   // chosen on the server, and the range row isn't offered for those.
-  const [horizon, setHorizon] = useState(scale.periods);
+  const [horizon, setHorizon] = useState(
+    RANGES.some(([months]) => months === scale.periods) ? scale.periods : 12,
+  );
   const view = scale.unit === "month" ? { ...scale, periods: horizon } : scale;
 
   const ceiling = useMemo(

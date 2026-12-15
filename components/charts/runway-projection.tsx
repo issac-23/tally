@@ -115,6 +115,7 @@ export function RunwayProjection({
     );
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { y: e.clientY, spend: pen.spend };
     setHeldMax(yMax);
