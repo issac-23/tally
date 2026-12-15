@@ -580,9 +580,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
 
       setEndsOn: (userId, id, day) =>
         write(userId, () => {
-          const row = data.transactions.find(
-            (t) => t.id === id && t.user_id === userId && t.recurrence !== "once"
-          );
+          const row = data.transactions.find((t) => t.id === id && t.user_id === userId);
           if (!row) return stored(false);
           // transactions_ends_on_check.
           if (day !== null && day < row.date) return violates("transactions_ends_on_check");

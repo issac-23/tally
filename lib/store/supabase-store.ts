@@ -370,7 +370,6 @@ export function createSupabaseStore(client: SupabaseClient): Store {
           .update({ ends_on: day })
           .eq("id", id)
           .eq("user_id", userId)
-          .neq("recurrence", "once")
           .select("id");
         if (error) return failure(error);
         return stored(Array.isArray(data) && data.length > 0);

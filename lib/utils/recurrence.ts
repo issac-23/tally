@@ -124,9 +124,15 @@ export function recurringSeries<T extends RecurringLike>(
 
   // Ended is decided on the newest row, after the winner is picked: filtering
   // first would let an older row of a stopped series count again.
-  return Array.from(latest.values()).filter(
-    (t) => !asOf || !t.ends_on || t.ends_on > asOf
-  );
+  return Array.from(latest.values()).filter((t) => !asOf || !stoppedOn(t, asOf));
+}
+
+/**
+ * Whether a stopped series no longer counts on `day`. ends_on is the first
+ * day it doesn't, so an end date still ahead hasn't stopped it yet.
+ */
+export function stoppedOn(t: Pick<RecurringLike, "ends_on">, day: string): boolean {
+  return !!t.ends_on && t.ends_on <= day;
 }
 
 /** What makes two rows the same commitment. Deliberately not the amount. */
