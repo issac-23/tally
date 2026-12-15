@@ -88,7 +88,8 @@ export async function updateTransaction(
   const was = before.value;
   const after = validated.fields;
   // Nothing joins, leaves or moves within a series unless its key or date changed.
-  if (was && (seriesKey(was) !== seriesKey(after) || was.date !== after.date)) {
+  const oneOffs = was?.recurrence === "once" && after.recurrence === "once";
+  if (was && !oneOffs && (seriesKey(was) !== seriesKey(after) || was.date !== after.date)) {
     // The row itself saved, so don't report the edit as failed over any of this.
     const series = await store.transactions.listRecurring();
     if (!series.ok) {
