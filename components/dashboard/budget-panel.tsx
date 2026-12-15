@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import type { BudgetUsage } from "@/lib/utils/budgets";
+import { budgetPercent, type BudgetUsage } from "@/lib/utils/budgets";
 import { formatCurrency } from "@/lib/utils/format";
 import { CategoryIcon } from "@/components/ui/category-icon";
 
@@ -7,7 +7,7 @@ const NUM = "pl-3 text-right tabular-nums sm:pl-6";
 
 function statusText(b: BudgetUsage): string | null {
   if (b.level === "over") return `Over budget by ${formatCurrency(b.spent - b.budget)}`;
-  if (b.level === "warning") return `Near budget (${Math.round(b.ratio * 100)}%)`;
+  if (b.level === "warning") return `Near budget (${budgetPercent(b.ratio)}%)`;
   return null;
 }
 
@@ -46,7 +46,7 @@ export function BudgetPanel({ budgets }: { budgets: BudgetUsage[] }) {
         </thead>
         {budgets.map((b) => {
           const status = statusText(b);
-          const percent = Math.min(100, Math.round(b.ratio * 100));
+          const percent = budgetPercent(b.ratio, true);
           const balance = b.budget - b.spent;
           // One tbody per budget: its figures row, then a row for the bar and
           // status line, which span the table.

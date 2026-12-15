@@ -29,6 +29,10 @@ export interface Slice {
   share: number; // 0-1, fraction of the total
 }
 
+/** Sum of the slices' amounts. */
+export const sliceTotal = (slices: Slice[]): number =>
+  slices.reduce((sum, s) => sum + s.amount, 0);
+
 /**
  * Group a list of transactions by category and return them sorted
  * descending by amount. Transactions with no category are bucketed
