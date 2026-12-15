@@ -58,14 +58,16 @@ export function monthlyBudgetLimit(
   savingsBalance: number,
   income: number | number[],
 ): number {
-  const window = Array.isArray(income) ? income.slice(0, TARGET_RUNWAY_MONTHS) : [income];
-  const mean = window.length ? window.reduce((a, b) => a + b, 0) / window.length : 0;
+  // Hold the last entry for the rest of the window, as projectSavings does.
+  const months = Array.isArray(income)
+    ? Array.from({ length: TARGET_RUNWAY_MONTHS }, (_, i) => income[Math.min(i, income.length - 1)] ?? 0)
+    : [income];
+  const mean = months.reduce((a, b) => a + b, 0) / months.length;
   return mean + savingsBalance / TARGET_RUNWAY_MONTHS;
 }
 
 /** Months until a schedule runs savings dry, held flat after its last entry. */
 function scheduleMonths(savings: number, schedule: number[], spend: number): number {
-  if (savings <= 0) return spend > (schedule[0] ?? 0) ? 0 : Infinity;
   const { depletionMonth, points } = projectSavings(savings, schedule, spend, schedule.length - 1);
   if (depletionMonth !== null) return depletionMonth;
   // Round to cents so float noise can't fake a deficit.
@@ -87,7 +89,8 @@ export function calculateRunway(
   monthlyAvgSpend: number,
 ): RunwayInfo {
   if (Array.isArray(income)) {
-    return runwayInfo(scheduleMonths(savingsBalance, income, monthlyAvgSpend), savingsBalance, income, monthlyAvgSpend);
+    const schedule = income.length ? income : [0];
+    return runwayInfo(scheduleMonths(savingsBalance, schedule, monthlyAvgSpend), savingsBalance, schedule, monthlyAvgSpend);
   }
   const monthlySalary = income;
   // Round to cents so float noise in a summed burn rate can't fake a deficit.

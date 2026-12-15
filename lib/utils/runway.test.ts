@@ -181,5 +181,19 @@ describe("calculateRunway with an income schedule", () => {
     const r = calculateRunway(12000, [1200, ...Array(24).fill(0)], 500);
     expect(r.monthly_budget_limit).toBe(100 + 1000);
   });
-});
 
+  it("sees a later deficit when savings are zero", () => {
+    const r = calculateRunway(0, [3000, ...Array(24).fill(0)], 2500);
+    expect(r.months_remaining).toBeCloseTo(1.2, 1);
+  });
+
+  it("holds a short schedule's last entry when budgeting", () => {
+    expect(calculateRunway(12000, [3000, 0], 500).monthly_budget_limit).toBe(250 + 1000);
+  });
+
+  it("treats an empty schedule as zero income", () => {
+    const r = calculateRunway(5000, [], 1000);
+    expect(r.months_remaining).toBeCloseTo(5, 5);
+    expect(r.monthly_budget_limit).toBeCloseTo(5000 / 12, 5);
+  });
+});
