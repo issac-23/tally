@@ -79,6 +79,14 @@ export async function updateTransaction(
   const before = await store.transactions.get(userId, id);
   if (!before.ok) return failStore("updateTransaction", before.error, MESSAGES);
 
+  // A row dated after its end day resumes the series; clear the stop first,
+  // or the ends_on check rejects the new date.
+  const endsOn = before.value?.ends_on;
+  if (endsOn && validated.fields.date > endsOn) {
+    const cleared = await store.transactions.setEndsOn(userId, id, null);
+    if (!cleared.ok) return failStore("updateTransaction", cleared.error, MESSAGES);
+  }
+
   // The store says whether anything matched, so a wrong id can't report
   // success against zero rows.
   const updated = await store.transactions.update(userId, id, validated.fields);
