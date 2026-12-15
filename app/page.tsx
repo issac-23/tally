@@ -24,11 +24,13 @@ export default async function Home() {
 
   // The figure on this page is the demo account's own, read the same way the
   // dashboard reads it, so what a visitor sees here is what the demo opens on.
+  const now = new Date();
+  const timeZone = await viewerTimeZone();
   const result = await loadFinancialPicture(
-    createReadOnlyDemoStore(new Date(), await viewerTimeZone()),
+    createReadOnlyDemoStore(now, timeZone),
     DEMO_USER.id,
-    new Date(),
-    await viewerTimeZone()
+    now,
+    timeZone
   );
   const picture = result.status === "ready" ? result.picture : null;
 
@@ -84,6 +86,12 @@ export default async function Home() {
               incomeSchedule={picture.incomeSchedule}
               monthlyAvgSpend={picture.burnRate}
               hasSpendingData={picture.hasSpendingData}
+              updatedAt={now.toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+                timeZone,
+              })}
+              sample
             />
           </section>
         )}
