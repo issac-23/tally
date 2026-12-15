@@ -342,12 +342,12 @@ export function createSupabaseStore(client: SupabaseClient): Store {
           client.from("transactions").insert(rows.map((fields) => ({ user_id: userId, ...fields })))
         );
       },
-      async update(userId, id, fields: TransactionFields) {
+      async update(userId, id, fields: TransactionFields, clearEnd) {
         // Without .select() a wrong id would report success against zero rows.
         const { data, error } = await client
           .from("transactions")
           // A one-off has nothing to end (transactions_ends_on_check).
-          .update(fields.recurrence === "once" ? { ...fields, ends_on: null } : fields)
+          .update(fields.recurrence === "once" || clearEnd ? { ...fields, ends_on: null } : fields)
           .eq("id", id)
           .eq("user_id", userId)
           .select("id");

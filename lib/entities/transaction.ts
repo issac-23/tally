@@ -80,7 +80,9 @@ export async function updateTransaction(
 
   // The store says whether anything matched, so a wrong id can't report
   // success against zero rows.
-  const updated = await store.transactions.update(userId, id, validated.fields);
+  // A row dated after its stop day resumes the series, and the DB refuses an end before the date.
+  const resumes = !!before.value?.ends_on && before.value.ends_on < validated.fields.date;
+  const updated = await store.transactions.update(userId, id, validated.fields, resumes);
   if (!updated.ok) return failStore("updateTransaction", updated.error, MESSAGES);
   if (!updated.value) return fail("That expense no longer exists.");
 

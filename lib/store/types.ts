@@ -155,7 +155,9 @@ export interface Store {
     update(
       userId: string,
       id: string,
-      fields: TransactionFields
+      fields: TransactionFields,
+      /** Drop the row's end date in the same write: a date after it resumes the series. */
+      clearEnd?: boolean
     ): Promise<StoreResult<boolean>>;
     /** Removing an expense that isn't there is not an error. */
     remove(userId: string, id: string): Promise<StoreResult<void>>;
