@@ -11,6 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderNewestFirst } from "@/lib/store/transaction-order";
 import type { IncomeFields } from "@/lib/utils/income";
+import { namedByDescription } from "@/lib/utils/recurrence";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
@@ -374,6 +375,7 @@ export function createSupabaseStore(client: SupabaseClient): Store {
                 category_id: fields.category_id,
                 merchant: fields.merchant,
                 recurrence: fields.recurrence,
+                ...(namedByDescription(fields) ? { description: fields.description } : {}),
                 ...(fields.recurrence === "once" ? { ends_on: null } : {}),
               })
               .in("id", ids.slice(i, i + 100))

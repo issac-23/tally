@@ -61,6 +61,7 @@ function everyWrite(store: Store) {
       store.transactions.retag(u, ["demo-tx-1"], {
         category_id: "demo-cat-books",
         merchant: null,
+        description: null,
         recurrence: "monthly",
       }),
   };

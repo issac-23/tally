@@ -173,12 +173,13 @@ export interface Store {
     ): Promise<StoreResult<boolean>>;
     /**
      * Give every listed expense of the user's the same category, merchant and
-     * recurrence, so a series stays one series after its newest row is edited.
+     * recurrence, and the description too when there's no merchant, so a
+     * series stays one series after its newest row is edited.
      */
     retag(
       userId: string,
       ids: string[],
-      fields: Pick<TransactionFields, "category_id" | "merchant" | "recurrence">
+      fields: Pick<TransactionFields, "category_id" | "merchant" | "description" | "recurrence">
     ): Promise<StoreResult<void>>;
   };
 }

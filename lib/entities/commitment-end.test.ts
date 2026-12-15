@@ -527,3 +527,91 @@ describe("editing the date of a stopped row", () => {
     expect(data.transactions.find((t) => t.id === "t3")).toMatchObject({ date: "2026-11-10", ends_on: STOP });
   });
 });
+
+// With no merchant, the description names the series (#230). Ways that could
+// go wrong:
+// - two different unnamed expenses in one category count as one
+// - editing the newest unnamed row's description leaves its older rows behind
+//   as a second series that counts again, or drops the stop
+// - editing an older unnamed row's description drags the series with it
+// - clearing a merchant leaves the older rows apart from the newest
+// - a row renamed into a stopped unnamed series by description loses the stop
+// - a named row's note change rewrites its older rows' notes
+// - rows saved before this, one stopped merged series of several notes, lose
+//   or duplicate the stop
+describe("an unnamed series keyed on its description", () => {
+  const STOP = "2026-11-27";
+  const unnamed = (description: string) => ({ ...fields(null), description });
+  function seedUnnamed(): { store: Store; data: MemoryData } {
+    const seeded = seed();
+    for (const t of seeded.data.transactions) Object.assign(t, { merchant: null, description: "Streaming" });
+    return seeded;
+  }
+  const notes = (data: MemoryData) => data.transactions.map((t) => [t.id, t.merchant, t.description]);
+
+  it("counts two different unnamed expenses in one category as two", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions.push({ ...data.transactions[0], id: "m1", amount: 10, description: "Music", date: "2026-11-02" });
+    expect(await monthly(store, STOP)).toBe(25);
+  });
+
+  it("carries a description change on the newest row back, with its stop", async () => {
+    const { store, data } = seedUnnamed();
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "t3", unnamed("Video"));
+    expect(result.ok).toBe(true);
+    expect(data.transactions.map((t) => t.description)).toEqual(["Video", "Video", "Video"]);
+    expect(data.transactions.map((t) => [t.id, t.ends_on ?? null])).toEqual([
+      ["t1", null], ["t2", null], ["t3", STOP],
+    ]);
+    expect(await monthly(store, "2026-11-26")).toBe(15);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  it("moves only that row when an older row's description is edited", async () => {
+    const { store } = seedUnnamed();
+    await updateTransaction(store, USER, "t1", { ...unnamed("Music"), date: "2026-09-01" });
+    expect(await monthly(store, STOP)).toBe(30);
+  });
+
+  it("brings the older rows along when the newest row's merchant is cleared", async () => {
+    const { store, data } = seed();
+    await updateTransaction(store, USER, "t3", unnamed("Streaming"));
+    expect(notes(data)).toEqual([
+      ["t1", null, "Streaming"], ["t2", null, "Streaming"], ["t3", null, "Streaming"],
+    ]);
+    expect(await monthly(store, STOP)).toBe(15);
+  });
+
+  it("carries the stop to a row renamed into the series by its description", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions.push({ ...data.transactions[0], id: "x", description: "Music", date: "2026-11-15" });
+    await stopRecurring(store, USER, "t3", STOP);
+    const result = await updateTransaction(store, USER, "x", { ...unnamed("Streaming"), date: "2026-11-15" });
+    expect(result.ok).toBe(true);
+    expect(data.transactions.map((t) => [t.id, t.ends_on ?? null])).toEqual([
+      ["t1", null], ["t2", null], ["t3", null], ["x", STOP],
+    ]);
+    expect(await monthly(store, STOP)).toBe(0);
+  });
+
+  // Guard: a named series' notes were never part of it.
+  it("leaves older rows' notes alone when a named row's note changes", async () => {
+    const { store, data } = seed();
+    data.transactions[0].description = "Sept";
+    await updateTransaction(store, USER, "t3", { ...fields("Netflix"), description: "Nov" });
+    expect(data.transactions.map((t) => t.description)).toEqual(["Sept", null, "Nov"]);
+  });
+
+  // Rows saved before this: a stopped series logged with two notes splits, the
+  // stop stays on its row, and the other note counts again.
+  it("splits a stopped series saved with two notes and keeps the one stop", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions[1].description = "Music";
+    await stopRecurring(store, USER, "t3", STOP);
+    expect(data.transactions.map((t) => [t.id, t.ends_on ?? null])).toEqual([
+      ["t1", null], ["t2", null], ["t3", STOP],
+    ]);
+    expect(await monthly(store, STOP)).toBe(15);
+  });
+});

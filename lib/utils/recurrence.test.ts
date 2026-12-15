@@ -5,7 +5,59 @@ import {
   recurrenceBadge,
   recurringMonthlyTotal,
   recurringSeries,
+  seriesKey,
 } from "./recurrence";
+
+// Ways an unnamed series (no merchant) could be keyed wrong:
+// - two different unnamed expenses in one category share a key, so one hides
+// - null, "" and whitespace-only merchants key differently
+// - case or padding in the description splits one series in two
+// - a blank or whitespace-only description stops keying as it always did
+// - a named merchant and an unnamed row whose note reads the same merge
+// - a named merchant's notes start splitting its series
+describe("seriesKey", () => {
+  const unnamed = (merchant: string | null, description: string | null) => ({
+    recurrence: "monthly",
+    category_id: "subs",
+    merchant,
+    description,
+  });
+
+  it("tells two unnamed expenses apart by their description", () => {
+    expect(seriesKey(unnamed(null, "Streaming"))).not.toBe(seriesKey(unnamed(null, "Music")));
+    expect(
+      recurringMonthlyTotal(
+        [
+          { ...unnamed(null, "Streaming"), amount: 15.99, date: "2026-11-01" },
+          { ...unnamed(null, "Music"), amount: 9.99, date: "2026-11-02" },
+        ],
+        "2026-11-27"
+      )
+    ).toBeCloseTo(25.98, 2);
+  });
+
+  it("treats a null, empty or blank merchant alike and ignores case and padding", () => {
+    const key = seriesKey(unnamed(null, "Streaming"));
+    expect(seriesKey(unnamed("", "Streaming"))).toBe(key);
+    expect(seriesKey(unnamed("   ", " streaming  "))).toBe(key);
+  });
+
+  it("keys a row with no merchant and no description as it always did", () => {
+    const old = "monthly|subs|";
+    expect(seriesKey(unnamed(null, null))).toBe(old);
+    expect(seriesKey(unnamed("", ""))).toBe(old);
+    expect(seriesKey(unnamed(" ", "  "))).toBe(old);
+    expect(seriesKey({ recurrence: "monthly", category_id: "subs" })).toBe(old);
+  });
+
+  it("keeps a merchant apart from an unnamed row whose note reads the same", () => {
+    expect(seriesKey(unnamed("Netflix", null))).not.toBe(seriesKey(unnamed(null, "netflix")));
+  });
+
+  it("ignores the description once there is a merchant", () => {
+    expect(seriesKey(unnamed("Netflix", "March"))).toBe(seriesKey(unnamed("netflix", null)));
+  });
+});
 
 describe("isRecurrence", () => {
   it("rejects anything else", () => {

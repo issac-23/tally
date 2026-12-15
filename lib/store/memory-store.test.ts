@@ -145,6 +145,16 @@ describe("transactions", () => {
     expect(data.transactions[0].ends_on).toBeNull();
   });
 
+  it("retag carries the description only when there's no merchant, since it names the series then", async () => {
+    const { store, data } = setup();
+    await store.transactions.add(ME, expense({ recurrence: "monthly", merchant: null, description: "Old" }));
+    const id = data.transactions[0].id;
+    await store.transactions.retag(ME, [id], expense({ recurrence: "monthly", merchant: "Shop", description: "New" }));
+    expect(data.transactions[0]).toMatchObject({ merchant: "Shop", description: "Old" });
+    await store.transactions.retag(ME, [id], expense({ recurrence: "monthly", merchant: " ", description: "New" }));
+    expect(data.transactions[0]).toMatchObject({ merchant: " ", description: "New" });
+  });
+
   // transactions_ends_on_check: ends_on is null, or the row recurs and ends_on >= date.
   it("refuses an edit that moves the date past ends_on, as the CHECK would", async () => {
     const { store, data } = setup();

@@ -39,7 +39,7 @@ import {
   roundToCents,
   textLength,
 } from "@/lib/utils/limits";
-import { isRecurrence } from "@/lib/utils/recurrence";
+import { isRecurrence, namedByDescription } from "@/lib/utils/recurrence";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
@@ -611,10 +611,11 @@ export function createMemoryStore(options: MemoryOptions): Store {
           const wanted = new Set(ids);
           const rows = data.transactions.filter((t) => wanted.has(t.id) && t.user_id === userId);
           for (const t of rows) {
-            // Only these three, as the Supabase store does: older rows keep their own date and amount.
+            // Only the key, as the Supabase store does: older rows keep their own date and amount.
             t.category_id = fields.category_id;
             t.merchant = fields.merchant;
             t.recurrence = fields.recurrence;
+            if (namedByDescription(fields)) t.description = fields.description;
             // A one-off has nothing to end (transactions_ends_on_check).
             if (fields.recurrence === "once") t.ends_on = null;
           }

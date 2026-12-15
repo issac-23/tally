@@ -81,6 +81,8 @@ interface RecurringLike {
   amount: number | string;
   date: string; // YYYY-MM-DD
   merchant?: string | null;
+  /** Names the series when there's no merchant. */
+  description?: string | null;
   recurrence?: string | null;
   category?: { id: string } | null;
   category_id?: string | null;
@@ -135,15 +137,22 @@ export function stoppedOn(t: Pick<RecurringLike, "ends_on">, day: string): boole
   return !!t.ends_on && t.ends_on <= day;
 }
 
-/** What makes two rows the same commitment. Deliberately not the amount. */
+/** Whether a row's description is part of its series key: only with no merchant. */
+export function namedByDescription(t: Pick<RecurringLike, "merchant">): boolean {
+  return !(t.merchant ?? "").trim();
+}
+
+/**
+ * What makes two rows the same commitment. Deliberately not the amount. With
+ * no merchant the description names it, in its own slot so it can't match a
+ * merchant; with neither, the key is what it always was.
+ */
 export function seriesKey(
-  t: Pick<RecurringLike, "recurrence" | "merchant" | "category" | "category_id">
+  t: Pick<RecurringLike, "recurrence" | "merchant" | "description" | "category" | "category_id">
 ): string {
-  return [
-    t.recurrence ?? "once",
-    categoryKey(t),
-    (t.merchant ?? "").trim().toLowerCase(),
-  ].join("|");
+  const key = [t.recurrence ?? "once", categoryKey(t), (t.merchant ?? "").trim().toLowerCase()];
+  const description = namedByDescription(t) ? (t.description ?? "").trim().toLowerCase() : "";
+  return (description ? [...key, description] : key).join("|");
 }
 
 /** Monthly cost of rows already collapsed into series. */

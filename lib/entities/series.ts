@@ -9,7 +9,7 @@
  * Pure: no store, no clock.
  */
 
-import { recurringSeries, seriesKey } from "@/lib/utils/recurrence";
+import { namedByDescription, recurringSeries, seriesKey } from "@/lib/utils/recurrence";
 import type { TransactionRecord } from "@/lib/store/types";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 
@@ -51,8 +51,8 @@ function standsFor(row: TransactionRecord, rows: TransactionRecord[]): boolean {
 /**
  * Carry a change to what identifies a commitment back through its history.
  *
- * A series is keyed on recurrence, category and merchant, so retyping the
- * merchant on the newest row would otherwise leave the older rows behind as
+ * A series is keyed on recurrence, category and merchant (the description
+ * when there's no merchant), so retyping the merchant on the newest row would otherwise leave the older rows behind as
  * a second series that keeps counting. When the row being edited is the one
  * that stands for its series, the earlier rows follow it. Editing an older
  * row moves just that row, since that is what was asked for.
@@ -102,6 +102,7 @@ export function seriesWrites(rows: TransactionRecord[], change: SeriesChange): E
               category: null,
               merchant: after.merchant,
               recurrence: after.recurrence,
+              ...(namedByDescription(after) ? { description: after.description } : {}),
             }
           : t
       );

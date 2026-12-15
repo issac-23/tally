@@ -1,6 +1,6 @@
 # Glossary
 
-**Series**: every repeating expense row with the same recurrence, category and merchant (`seriesKey`). It is one commitment however many times it was logged. The amount is deliberately not part of it, so a price rise updates the series rather than starting a second one. A one-off (`once`) row is never in a series.
+**Series**: every repeating expense row with the same recurrence, category and merchant (`seriesKey`). With no merchant, the description (trimmed, any case) stands in for it, so two unnamed expenses in one category stay two series; with neither, every unnamed row of that recurrence and category is one series. It is one commitment however many times it was logged. The amount is deliberately not part of it, so a price rise updates the series rather than starting a second one. A one-off (`once`) row is never in a series.
 
 **Stands for the series**: the series' newest row, by date (`seriesHead`). Its amount is what the commitment costs, and it is the only row whose stop counts.
 
