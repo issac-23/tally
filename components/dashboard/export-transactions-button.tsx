@@ -1,6 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
+import { useState } from "react";
 import type { TransactionRowData } from "@/components/dashboard/transaction-row";
 import { today } from "@/lib/utils/calendar";
 import { transactionsToCsv } from "@/lib/utils/csv";
@@ -13,6 +14,7 @@ export function ExportTransactionsButton({
   transactions,
 }: ExportTransactionsButtonProps) {
   const disabled = transactions.length === 0;
+  const [saved, setSaved] = useState<string | null>(null);
 
   function handleExport() {
     const csv = transactionsToCsv(transactions);
@@ -20,14 +22,18 @@ export function ExportTransactionsButton({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `tally-transactions-${today()}.csv`;
+    const filename = `tally-transactions-${today()}.csv`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    const n = transactions.length;
+    setSaved(`Saved ${n} ${n === 1 ? "row" : "rows"} to ${filename}`);
   }
 
   return (
+    <>
     <button
       type="button"
       onClick={handleExport}
@@ -37,5 +43,9 @@ export function ExportTransactionsButton({
       <Download size={16} />
       Export CSV
     </button>
+    <span role="status" className="text-sm text-[var(--color-foreground-muted)]">
+      {saved}
+    </span>
+    </>
   );
 }
