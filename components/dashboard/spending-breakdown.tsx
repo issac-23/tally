@@ -110,7 +110,7 @@ function PeriodDelta({ comparison }: { comparison: PeriodComparison }) {
   if (comparison.deltaPercent === null) {
     return (
       <span className="text-xs text-[var(--color-foreground-muted)] uppercase tracking-widest font-medium">
-        New period
+        No earlier data to compare
       </span>
     );
   }
