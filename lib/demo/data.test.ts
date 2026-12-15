@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createMemoryStore } from "@/lib/store/memory-store";
 import { loadFinancialPicture } from "@/lib/finance/financial-picture";
-import { addDays, dayKey, daysAgo, today } from "@/lib/utils/calendar";
+import { addDays, dayKey, today } from "@/lib/utils/calendar";
 import { buildDemoData, DEMO_USER_ID } from "./data";
 
 // Far enough apart to cross a year end and a leap day.
@@ -29,8 +29,8 @@ describe("buildDemoData", () => {
 
   it.each(CLOCKS)("populates the 30 and 60 day windows when the date is %s", async (now) => {
     const store = storeAt(now);
-    const last30 = await store.transactions.listSince(daysAgo(now, 30));
-    const last60 = await store.transactions.listSince(daysAgo(now, 60));
+    const last30 = await store.transactions.listSince(addDays(today(now), -30));
+    const last60 = await store.transactions.listSince(addDays(today(now), -60));
     if (!last30.ok || !last60.ok) throw new Error("read failed");
 
     expect(last30.value.length).toBeGreaterThan(10);
@@ -79,7 +79,7 @@ describe("buildDemoData", () => {
 
     expect(categories.value.some((c) => c.is_preset)).toBe(true);
     expect(categories.value.filter((c) => !c.is_preset).length).toBeGreaterThanOrEqual(2);
-    expect(recurring.value.some((t) => t.date < daysAgo(now, 90))).toBe(true);
+    expect(recurring.value.some((t) => t.date < addDays(today(now), -90))).toBe(true);
   });
 
   it("builds separate data on every call", () => {

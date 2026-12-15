@@ -3,7 +3,7 @@
  * No side effects, no Supabase, fully unit-testable.
  */
 
-import { daysAgo } from "./calendar";
+import { today, windowStart } from "./calendar";
 import { CATEGORY_NEUTRAL, CATEGORY_PALETTE } from "./category-palette";
 
 interface CategoryRef {
@@ -165,8 +165,9 @@ export function comparePeriods(
   now: Date = new Date(),
   timeZone?: string
 ): PeriodComparison {
-  const currentStart = daysAgo(now, 30, timeZone);
-  const priorStart = daysAgo(now, 60, timeZone);
+  const todayKey = today(now, timeZone);
+  const currentStart = windowStart(todayKey, 30);
+  const priorStart = windowStart(todayKey, 60);
 
   let current = 0;
   let prior = 0;

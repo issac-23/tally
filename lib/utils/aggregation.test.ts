@@ -43,6 +43,7 @@ describe("groupByMonth", () => {
   });
 });
 import { groupByCategory, groupByMerchant, comparePeriods } from "./aggregation";
+import { addDays } from "./calendar";
 
 const food = { id: "food", name: "Food", icon: "utensils", color: "#D4762C" };
 const rent = { id: "rent", name: "Rent", icon: "home", color: "#C49A0A" };
@@ -164,6 +165,21 @@ describe("comparePeriods", () => {
     const result = comparePeriods(txs, now);
     expect(result.current).toBe(150);
     expect(result.prior).toBe(0);
+  });
+
+  it("shows flat daily spending as no change, in a zone west of UTC", () => {
+    // 02:00 UTC on the 10th is 9pm on the 9th in New York. One expense a day
+    // for 60 days ending on the viewer's day fills both windows with 30 days.
+    const evening = new Date("2026-03-10T02:00:00Z");
+    const txs = Array.from({ length: 60 }, (_, i) => ({
+      ...tx(0, 10),
+      date: addDays("2026-03-09", -i),
+    }));
+    expect(comparePeriods(txs, evening, "America/New_York")).toEqual({
+      current: 300,
+      prior: 300,
+      deltaPercent: 0,
+    });
   });
 
   it("counts transactions 30 to 60 days back as prior", () => {

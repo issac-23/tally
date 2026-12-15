@@ -7,7 +7,7 @@
  * evening lands on tomorrow. See lib/utils/calendar.ts.
  */
 
-import { daysAgo } from "@/lib/utils/calendar";
+import { today as todayIn, windowStart } from "@/lib/utils/calendar";
 import {
   recurrenceOption,
   recurringMonthlyTotal,
@@ -34,7 +34,7 @@ export function monthlyAverageSpend(
   now: Date = new Date(),
   timeZone?: string
 ): number {
-  const cutoff = daysAgo(now, 30, timeZone);
+  const cutoff = windowStart(todayIn(now, timeZone), 30);
   return transactions
     .filter((t) => isOnOrAfter(t.date, cutoff))
     .reduce((sum, t) => sum + Number(t.amount), 0);
@@ -59,17 +59,16 @@ export function monthlyAverageSpend(
 export function monthlyBurnRate(
   recentTransactions: Array<AmountDated & { recurrence?: string | null }>,
   recurringTransactions: Parameters<typeof recurringMonthlyTotal>[0],
-  now: Date = new Date(),
-  timeZone?: string
+  todayKey: string = todayIn()
 ): number {
-  const cutoff = daysAgo(now, 30, timeZone);
+  const cutoff = windowStart(todayKey, 30);
 
   const oneOff = recentTransactions
     .filter((t) => recurrenceOption(t.recurrence).perMonth === 0)
     .filter((t) => isOnOrAfter(t.date, cutoff))
     .reduce((sum, t) => sum + Number(t.amount), 0);
 
-  return oneOff + recurringMonthlyTotal(recurringTransactions, daysAgo(now, 0, timeZone));
+  return oneOff + recurringMonthlyTotal(recurringTransactions, todayKey);
 }
 
 /**
@@ -84,9 +83,9 @@ export function spendingSummary(
   this_week: number;
   this_month: number;
 } {
-  const todayStart = daysAgo(now, 0, timeZone);
-  const weekStart = daysAgo(now, 7, timeZone);
-  const monthStart = daysAgo(now, 30, timeZone);
+  const todayStart = todayIn(now, timeZone);
+  const weekStart = windowStart(todayStart, 7);
+  const monthStart = windowStart(todayStart, 30);
 
   let today = 0;
   let thisWeek = 0;
