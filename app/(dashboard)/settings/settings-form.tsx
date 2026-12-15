@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useState } from "react";
 import { updateProfile } from "./actions";
+import { FormError } from "@/components/ui/form-error";
 import { SuccessCheck } from "@/components/ui/success-check";
-import { GENERIC_ERROR } from "@/lib/utils/errors";
+import { runAction } from "@/lib/utils/errors";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
 
 const SAVED_BADGE_TIMEOUT_MS = 2500;
@@ -34,13 +35,7 @@ export function SettingsForm({ initialSavings }: SettingsFormProps) {
     setError(null);
     setSubmitting(true);
 
-    let result: { error?: string };
-    try {
-      result = await updateProfile(Number(savings));
-    } catch (err) {
-      console.error(err);
-      result = { error: GENERIC_ERROR };
-    }
+    const result = await runAction(() => updateProfile(Number(savings)));
 
     if (result.error) {
       setError(result.error);
@@ -80,7 +75,7 @@ export function SettingsForm({ initialSavings }: SettingsFormProps) {
         </div>
 
         {error && (
-          <p role="alert" className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>
+          <FormError>{error}</FormError>
         )}
       </div>
     </form>

@@ -3,8 +3,9 @@
 import { useId, useState, useTransition } from "react";
 import { Tag } from "lucide-react";
 import { createCategory, deleteCategory } from "./actions";
+import { FormError } from "@/components/ui/form-error";
 import { SuccessCheck } from "@/components/ui/success-check";
-import { GENERIC_ERROR } from "@/lib/utils/errors";
+import { runAction } from "@/lib/utils/errors";
 import { useErrorShake } from "@/lib/hooks/use-error-shake";
 import { CATEGORY_PALETTE } from "@/lib/utils/category-palette";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/lib/utils/limits";
@@ -39,13 +40,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
     setError(null);
     setSuccess(false);
 
-    let result: { error?: string };
-    try {
-      result = await createCategory(name, color);
-    } catch (err) {
-      console.error(err);
-      result = { error: GENERIC_ERROR };
-    }
+    const result = await runAction(() => createCategory(name, color));
 
     if (result.error) {
       setError(result.error);
@@ -124,7 +119,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
         </p>
       </div>
 
-      {error && <p role="alert" className="border-l-2 border-[var(--color-status-red)] bg-[var(--color-status-red-bg)] px-2 py-1 text-xs font-medium text-[var(--color-status-red)]">{error}</p>}
+      {error && <FormError>{error}</FormError>}
 
       <CategoryList categories={categories} />
     </form>
@@ -176,13 +171,7 @@ function CategoryRow({ category }: { category: CustomCategory }) {
     }
     startTransition(async () => {
       setError(null);
-      let result: { error?: string };
-      try {
-        result = await deleteCategory(category.id);
-      } catch (err) {
-        console.error(err);
-        result = { error: GENERIC_ERROR };
-      }
+      const result = await runAction(() => deleteCategory(category.id));
       if (result.error) {
         setError(result.error);
         setConfirming(false);
