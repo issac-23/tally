@@ -1,5 +1,5 @@
 date,amount,category,merchant,description,recurrence
-2026-12-02,18.40,Food & Drink,Blue Bottle,Coffee with Sam,once
+2026-12-02,18.40,Food,Blue Bottle,Coffee with Sam,once
 2026-12-05,64.10,Groceries,Trader Joe's,Weekly shop,once
 2026-12-08,12.99,Entertainment,Spotify,,monthly
 2026-12-09,31.00,Not A Category,Mystery Shop,This row should be rejected,once

@@ -15,7 +15,7 @@ date,kind,name,amount
 2027-02-15,income,Acme retainer,1500.00
 2027-02-20,charge,Iron Gym,45.00
 2027-02-22,income,New job,5200.00
-2027-02-25,charge,Utilities,75.50
+2027-02-25,charge,Bills,75.50
 2027-02-26,income,Paycheck,2450.50
 2027-02-27,charge,Iron Gym,45.00
 2027-02-28,charge,Allstate,1200.00
