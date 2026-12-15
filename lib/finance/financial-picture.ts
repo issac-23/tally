@@ -35,7 +35,7 @@ import {
   type PeriodComparison,
   type Slice,
 } from "@/lib/utils/aggregation";
-import { daysAgo } from "@/lib/utils/calendar";
+import { today, windowStart } from "@/lib/utils/calendar";
 import { commitmentBreakdown, type CommitmentSummary } from "@/lib/utils/commitments";
 import { incomeByMonth, monthlyIncome } from "@/lib/utils/income";
 import {
@@ -100,6 +100,7 @@ export async function loadFinancialPicture(
   now: Date = new Date(),
   timeZone?: string
 ): Promise<FinancialPictureResult> {
+  const todayKey = today(now, timeZone);
   const profile = await store.profiles.get(userId);
   if (!profile.ok) {
     // Not `needs-onboarding`: an onboarded user whose profile read fails
@@ -120,7 +121,7 @@ export async function loadFinancialPicture(
     // logged eight months ago is still owed.
     store.transactions.listRecurring(),
     // One read covers every window: the 30-day figures are a subset of it.
-    store.transactions.listSince(daysAgo(now, COMPARISON_WINDOW_DAYS, timeZone)),
+    store.transactions.listSince(windowStart(todayKey, COMPARISON_WINDOW_DAYS)),
     store.transactions.listRecent(RECENT_COUNT),
     // Budgets are extra: a failed read, even a thrown one, costs the panel
     // and nothing else, unlike the reads above.
@@ -144,8 +145,7 @@ export async function loadFinancialPicture(
   else if (budgets.value === null) console.warn("loadFinancialPicture: no budgets table yet (migration 010).");
   const budgetRows = budgets.ok ? budgets.value ?? [] : [];
 
-  const todayKey = daysAgo(now, 0, timeZone);
-  const spendingStart = daysAgo(now, SPENDING_WINDOW_DAYS, timeZone);
+  const spendingStart = windowStart(todayKey, SPENDING_WINDOW_DAYS);
   const last30 = windowRows.filter((t) => t.date >= spendingStart);
 
   const monthly = monthlyIncome(incomeSources, now, timeZone);
@@ -155,7 +155,7 @@ export async function loadFinancialPicture(
     now,
     timeZone
   );
-  const burnRate = monthlyBurnRate(last30, recurringRows, now, timeZone);
+  const burnRate = monthlyBurnRate(last30, recurringRows, todayKey);
   const projection = projectSavings(savings, incomeSchedule, burnRate);
 
   return {

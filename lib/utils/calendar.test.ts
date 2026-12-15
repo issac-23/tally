@@ -2,13 +2,13 @@ import { describe, it, expect } from "vitest";
 import {
   addDays,
   dayKey,
-  daysAgo,
   describeMonths,
   formatDayKey,
   latestDayOnEarth,
   monthKey,
   parseDayKey,
   today,
+  windowStart,
 } from "./calendar";
 
 describe("day keys", () => {
@@ -60,9 +60,8 @@ describe("day keys in a given zone", () => {
   });
 
   it("cuts a trailing window from that zone's today", () => {
-    expect(daysAgo(lateEvening, 0, "America/New_York")).toBe("2026-03-09");
-    expect(daysAgo(lateEvening, 7, "America/New_York")).toBe("2026-03-02");
-    expect(daysAgo(lateEvening, 0, "UTC")).toBe("2026-03-10");
+    expect(windowStart(today(lateEvening, "America/New_York"), 7)).toBe("2026-03-03");
+    expect(windowStart(today(lateEvening, "UTC"), 7)).toBe("2026-03-04");
   });
 
   it("keys the month that zone is in", () => {
@@ -78,7 +77,6 @@ describe("day keys in a given zone", () => {
       expect(dayKey(lateEvening, bad)).toBe(dayKey(lateEvening, "UTC"));
       expect(today(lateEvening, bad)).toBe(today(lateEvening, "UTC"));
       expect(monthKey(lateEvening, bad)).toBe(monthKey(lateEvening, "UTC"));
-      expect(daysAgo(lateEvening, 7, bad)).toBe(daysAgo(lateEvening, 7, "UTC"));
     }
   });
 
@@ -101,19 +99,18 @@ describe("windows", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
   });
 
-  it("starts a trailing window N days before today", () => {
-    const now = new Date(2026, 4, 15, 18, 0);
-    expect(daysAgo(now, 0)).toBe("2026-05-15");
-    expect(daysAgo(now, 30)).toBe("2026-04-15");
-    expect(daysAgo(now, 60)).toBe("2026-03-16");
+  it("starts a trailing window of N days that ends today inclusive", () => {
+    expect(windowStart("2026-05-15", 1)).toBe("2026-05-15");
+    expect(windowStart("2026-05-15", 30)).toBe("2026-04-16");
+    expect(windowStart("2026-05-15", 60)).toBe("2026-03-17");
   });
 
   it("is a whole number of calendar days whatever the clocks did", () => {
     // These windows span a clock change in zones that have one (US on 1
     // November, EU on 25 October). Subtracting 30 * 24 hours there lands an
     // hour off midnight and can name the wrong day; calendar arithmetic can't.
-    expect(daysAgo(new Date(2026, 10, 10, 0, 30), 30)).toBe("2026-10-11");
-    expect(daysAgo(new Date(2026, 2, 30, 0, 30), 30)).toBe("2026-02-28");
+    expect(windowStart("2026-11-10", 31)).toBe("2026-10-11");
+    expect(windowStart("2026-03-30", 31)).toBe("2026-02-28");
   });
 });
 

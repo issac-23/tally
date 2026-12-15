@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { today } from "@/lib/utils/calendar";
 import {
   monthlyAverageSpend,
   monthlyBurnRate,
@@ -173,6 +174,14 @@ describe("spendingSummary", () => {
     });
   });
 
+  it("counts exactly 7 and 30 days, today included", () => {
+    expect(spendingSummary([tx(6, 1), tx(7, 10), tx(29, 100), tx(30, 1000)])).toEqual({
+      today: 0,
+      this_week: 1,
+      this_month: 111,
+    });
+  });
+
   it("excludes a 35-day-old transaction from every window", () => {
     expect(spendingSummary([tx(35, 999)])).toEqual({
       today: 0,
@@ -208,26 +217,25 @@ describe("spendingSummary in the viewer's zone", () => {
   });
 
   it("carries the zone into the burn rate and the 30-day average", () => {
-    // The window's far edge moves with today too: 30 days back from the
-    // 9th is 7 February, from the 10th it is the 8th, so this one is inside
-    // the window in New York and has just dropped out of it in UTC.
-    const edge = [{ amount: 10, date: "2026-02-07" }];
+    // The window's far edge moves with today too: the 30 days ending on the
+    // 9th start on 8 February, those ending on the 10th start on the 9th, so
+    // this one is inside the window in New York and has just dropped out of
+    // it in UTC.
+    const edge = [{ amount: 10, date: "2026-02-08" }];
     expect(monthlyAverageSpend(edge, lateEvening, "America/New_York")).toBe(10);
     expect(monthlyAverageSpend(edge, lateEvening, "UTC")).toBe(0);
     expect(
       monthlyBurnRate(
         edge.map((t) => ({ ...t, recurrence: "once" })),
         [],
-        lateEvening,
-        "America/New_York"
+        today(lateEvening, "America/New_York")
       )
     ).toBe(10);
     expect(
       monthlyBurnRate(
         edge.map((t) => ({ ...t, recurrence: "once" })),
         [],
-        lateEvening,
-        "UTC"
+        today(lateEvening, "UTC")
       )
     ).toBe(0);
   });

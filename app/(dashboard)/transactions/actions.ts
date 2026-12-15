@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { runWrite } from "@/lib/entities/run-write";
 import * as transactions from "@/lib/entities/transaction";
 import { viewerTimeZone } from "@/lib/session";
-import { dayKey } from "@/lib/utils/calendar";
+import { today as todayIn } from "@/lib/utils/calendar";
 import type { TransactionInput } from "@/lib/utils/transaction-input";
 
 export interface DeleteTransactionResult {
@@ -41,7 +41,7 @@ export async function updateTransaction(
 
 export async function stopRecurring(id: string): Promise<{ error?: string }> {
   // The viewer's day, so "stopped today" means their today.
-  const today = dayKey(new Date(), await viewerTimeZone());
+  const today = todayIn(new Date(), await viewerTimeZone());
   const result = await runWrite((client, userId) =>
     transactions.stopRecurring(client, userId, id, today)
   );

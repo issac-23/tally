@@ -17,8 +17,7 @@
  * Turning an instant into a day is the one step that depends on where the
  * person is: 9pm in New York is already tomorrow in UTC, so a server in UTC
  * would call a US evening's expenses tomorrow's and show Today as nothing.
- * The functions that do that step — `dayKey`, `today`, `monthKey` and
- * `daysAgo` — take an optional IANA zone, and the dashboard passes the one
+ * The functions that do that step — `dayKey`, `today` and `monthKey` — take an optional IANA zone, and the dashboard passes the one
  * the browser reported (lib/utils/time-zone.ts). Without one they read the
  * machine's own zone, which is what the browser-side callers want.
  *
@@ -83,7 +82,7 @@ export function dayKey(date: Date, timeZone?: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** Today's day key. */
+/** The viewer's day: the day key of `now` in `timeZone`. The one place that turns an instant into today. */
 export function today(now: Date = new Date(), timeZone?: string): string {
   return dayKey(now, timeZone);
 }
@@ -101,11 +100,12 @@ export function addDays(key: string, days: number): string {
 }
 
 /**
- * The first day of a trailing window: the window of the last 30 days starts
- * at `daysAgo(now, 30)`, and a date is inside it when its key is >= that.
+ * The first day of a trailing window of `days` days that ends on `todayKey`
+ * inclusive: the last 30 days start at `windowStart(todayKey, 30)`, 29 days
+ * before today, and a date is inside it when its key is >= that.
  */
-export function daysAgo(now: Date, days: number, timeZone?: string): string {
-  return addDays(today(now, timeZone), -days);
+export function windowStart(todayKey: string, days: number): string {
+  return addDays(todayKey, -(days - 1));
 }
 
 /** A day key written out for a person, e.g. "May 15". */
