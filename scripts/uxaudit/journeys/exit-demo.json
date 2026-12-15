@@ -31,6 +31,18 @@
     {
       "action": "screenshot",
       "name": "after-exit"
+    },
+    {
+      "action": "navigate",
+      "url": "/dashboard"
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    },
+    {
+      "action": "screenshot",
+      "name": "dashboard-after-exit"
     }
   ],
   "success_criteria": "The demo cookie is cleared and the landing page with the sign-in button is shown; visiting /dashboard no longer shows demo data.",

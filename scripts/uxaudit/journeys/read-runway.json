@@ -10,7 +10,7 @@
   "steps": [
     {
       "action": "wait",
-      "ms": 1500
+      "ms": 4000
     },
     {
       "action": "screenshot",
@@ -51,6 +51,18 @@
     {
       "action": "screenshot",
       "name": "category-and-merchant"
+    },
+    {
+      "action": "click",
+      "selector": "text=By merchant"
+    },
+    {
+      "action": "wait",
+      "ms": 600
+    },
+    {
+      "action": "screenshot",
+      "name": "by-merchant"
     },
     {
       "action": "scroll",

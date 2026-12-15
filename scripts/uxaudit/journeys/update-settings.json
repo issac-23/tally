@@ -3,20 +3,98 @@
   "name": "Change a setting",
   "goal": "Change the savings balance and a category budget and see the outcome next to each field.",
   "starting_path": "/demo",
-  "viewport": { "width": 1440, "height": 900 },
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
   "steps": [
-    { "action": "wait", "ms": 1200 },
-    { "action": "click", "selector": "a[href='/settings']:has-text('Settings')", "expect_change": { "kind": "navigation", "timeout_ms": 8000 } },
-    { "action": "wait", "ms": 1200 },
-    { "action": "screenshot", "name": "settings-top" },
-    { "action": "type", "selector": "input[type='number']", "text": "15000" },
-    { "action": "click", "selector": "button[type='submit']:has-text('Save changes')" },
-    { "action": "wait", "ms": 1200 },
-    { "action": "screenshot", "name": "savings-save-result" },
-    { "action": "type", "selector": "input[placeholder='Monthly budget in dollars']", "text": "450" },
-    { "action": "click", "selector": "button[type='submit']:text-is('Save')" },
-    { "action": "wait", "ms": 1200 },
-    { "action": "screenshot", "name": "budget-save-result" }
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "click",
+      "selector": "a[href='/settings']:has-text('Settings')",
+      "expect_change": {
+        "kind": "navigation",
+        "timeout_ms": 8000
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "settings-top"
+    },
+    {
+      "action": "type",
+      "selector": "input[type='number']",
+      "text": "15000"
+    },
+    {
+      "action": "click",
+      "selector": "button[type='submit']:has-text('Save changes')"
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "savings-save-result"
+    },
+    {
+      "action": "type",
+      "selector": "input[placeholder='Monthly budget in dollars']",
+      "text": "450"
+    },
+    {
+      "action": "click",
+      "selector": "button[type='submit']:text-is('Save')"
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "budget-save-result"
+    },
+    {
+      "action": "scroll",
+      "to": "top"
+    },
+    {
+      "action": "type",
+      "selector": "input[placeholder*='Books']",
+      "text": "Pets care"
+    },
+    {
+      "action": "click",
+      "selector": "button[type='submit']:has-text('Add category')"
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "category-add-result"
+    },
+    {
+      "action": "click",
+      "selector": "button:has-text('Add income')"
+    },
+    {
+      "action": "wait",
+      "ms": 1200
+    },
+    {
+      "action": "screenshot",
+      "name": "income-add-result"
+    }
   ],
-  "success_criteria": "Each settings card accepts a changed value and gives a visible per-field outcome: Saved for a real account, or a demo-mode refusal."
+  "success_criteria": "Each settings card accepts a changed value and gives a visible per-field outcome: Saved for a real account, or a demo-mode refusal. Income and custom-category cards are exercised too."
 }

@@ -10,11 +10,11 @@ Iteration-1 results were found at `C:\Users\issac\tally\.agents\uxaudit\tally\it
 
 | | iteration-1 | iteration-2 |
 |---|---|---|
-| passed | 30 | **35** |
-| failed | 3 | 4 |
+| passed | 30 | **36** |
+| failed | 3 | 3 |
 | unverifiable | 8 | **2** |
 | total | 41 | 41 |
-| UX band | 14/24 pass | 18/24 pass |
+| UX band | 14/24 pass | 19/24 pass |
 | UI risk band | 16/17 pass | 17/17 pass |
 
 Most of the gain is the six journeys that iteration-1 could not judge because the capture was broken. Those now have real evidence.
@@ -26,14 +26,14 @@ Only checks whose result changed, plus every check that is not a pass now. Every
 | check | iteration-1 | iteration-2 | note |
 |---|---|---|---|
 | journey: browse-transactions | fail | pass | |
-| journey: exit-demo | fail | pass | iteration-1 ran signed in as the fixture user; the demo's "Exit demo" link now works as the journey intends |
+| journey: exit-demo | fail | pass (re-captured with a /dashboard visit after exiting) | iteration-1 ran signed in as the fixture user; the demo's "Exit demo" link now works as the journey intends |
 | journey: explore-projection | unverifiable | **fail** | see Found 1 |
 | journey: import-csv | unverifiable | pass | file now picked; preview shows 3 to add, 1 rejected; demo confirm is refused with a message |
 | journey: landing-to-demo | unverifiable | pass | cold start, one click to the demo |
 | journey: log-expense | unverifiable | pass | category chosen, submit enabled, demo refusal shown in-form |
-| journey: read-runway | pass | **fail** | judged fail, probably a capture artefact, see Found 2 |
+| journey: read-runway | pass | pass | first capture was judged fail (chart caught mid-draw); re-captured with a 4 s wait and the By merchant tab, now pass, see Found 2 |
 | journey: stop-recurring | unverifiable | pass | Stop repeating reached and activated; demo refusal shown |
-| journey: update-settings | unverifiable | unverifiable | savings and one budget changed, but income and custom-category cards were not exercised |
+| journey: update-settings | unverifiable | unverifiable | re-captured: savings, a budget and a custom category saved with a visible demo refusal each; the Add income form was opened but not submitted |
 | first-time-user-experience | unverifiable | pass | real cold start: landing, one click on Try the demo, populated dashboard |
 | desirability/delight-moments | fail | pass | |
 | usability/system-status-visibility | pass | **fail** | judge: no app-level status (saving, last updated), close call |
@@ -87,7 +87,7 @@ Worked around with the `PYTHONUTF8=1` environment variable, no plugin edit.
 ## Found (not fixed; no app changes in this PR)
 
 1. **"Try tighter spending" raises spending.** On the demo the real spend is $3,045/mo. The button moved the what-if to $10,000/mo, dropping the runway from "Indefinite" to about 2.7 months. The judge failed value delivery and feedback quality on this. Likely the button's target is computed from a "two months of savings" rule that exceeds current spend when the runway is already indefinite (`components/dashboard/projection-explorer.tsx`, the `tight` value). Judge finding, not reproduced by hand.
-2. **read-runway "fail" is probably a capture artefact.** The judge saw the savings line as a short stub with the end dot unconnected. A viewport screenshot in a real browser, taken 0.5 s and 4.5 s after load, shows the full line from TODAY to DEC. The full-page screenshots in the journey likely caught the line mid-draw. Reported as judged, not edited. The journey also never clicked the "By merchant" tab, so task completion was unverifiable even apart from this.
+2. **read-runway "fail" was a capture artefact (resolved).** The judge saw the savings line as a short stub with the end dot unconnected. A viewport screenshot in a real browser, taken 0.5 s and 4.5 s after load, shows the full line from TODAY to DEC. The full-page screenshots in the journey likely caught the line mid-draw. The journey was re-captured with a 4 s wait and a click on the By merchant tab, and the re-judge passed all four axes. The judge still noted the chart redraws from zero after every scroll or click.
 3. Judges noted: the Recent-transactions dates shift by a day between two frames (server and browser time zones may disagree); the Import and Export buttons jump about 300 px sideways when the export message appears; the stop-recurring result frame shows the top nav about 60 px low with the demo banner gone; the red outline on a valid budget value reads like an input error.
 4. Judge's own caveats: update-settings and feature-consistency need more capture (income and category cards; reference pages). exit-demo never reloads `/dashboard` after exiting.
 
