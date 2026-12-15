@@ -24,6 +24,7 @@
  * way of it.
  */
 
+import { newestFirst } from "@/lib/store/transaction-order";
 import type { IncomeFields } from "@/lib/utils/income";
 import { INCOME_RECURRENCE_OPTIONS } from "@/lib/utils/income";
 import {
@@ -246,14 +247,6 @@ export function createMemoryStore(options: MemoryOptions): Store {
 
   const mine = <T extends { user_id: string }>(rows: T[]) =>
     rows.filter((row) => row.user_id === viewerId);
-
-  // date, created_at, id, all descending, as the Supabase store orders them.
-  const newestFirst = (a: TransactionRow, b: TransactionRow) =>
-    a.date !== b.date
-      ? a.date < b.date ? 1 : -1
-      : a.created_at !== b.created_at
-        ? a.created_at < b.created_at ? 1 : -1
-        : a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 
   /** transactions_ and budgets_category_ownership: a preset, or one of the writer's own. */
   function categoryUsable(userId: string, categoryId: string | null): boolean {
@@ -506,6 +499,7 @@ export function createMemoryStore(options: MemoryOptions): Store {
         read(() =>
           mine(data.transactions)
             .filter((t) => t.date >= day)
+            .sort(newestFirst)
             .map(transactionRecord)
         ),
 
