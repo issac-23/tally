@@ -18,6 +18,8 @@ export const RUNWAY_THRESHOLDS = {
  */
 const TARGET_RUNWAY_MONTHS = 12;
 
+const MAX_RUNWAY_MONTHS = 600;
+
 /**
  * Determine the status color based on months remaining.
  */
@@ -61,8 +63,8 @@ export function calculateRunway(
   monthlySalary: number,
   monthlyAvgSpend: number
 ): RunwayInfo {
-  const netMonthly = monthlySalary - monthlyAvgSpend;
-  const burnRate = -netMonthly; // positive when overspending
+  // Round to cents so float noise in a summed burn rate can't fake a deficit.
+  const burnRate = -Math.round((monthlySalary - monthlyAvgSpend) * 100) / 100; // positive when overspending
 
   const monthsRemaining =
     burnRate <= 0 || savingsBalance <= 0
@@ -71,10 +73,15 @@ export function calculateRunway(
         : 0
       : savingsBalance / burnRate;
 
+  // Past 50 years the number means nothing; match projectSavings (no depletion).
+  const months = monthsRemaining > MAX_RUNWAY_MONTHS ? Infinity : monthsRemaining;
+  // Status and label both go by the one-decimal figure the label shows.
+  const shown = Math.round(months * 10) / 10;
+
   return {
-    months_remaining: monthsRemaining,
-    status: runwayStatus(monthsRemaining),
-    label: runwayLabel(monthsRemaining),
+    months_remaining: months,
+    status: runwayStatus(shown),
+    label: runwayLabel(shown >= 1 ? shown : months),
     monthly_budget_limit: monthlyBudgetLimit(savingsBalance, monthlySalary),
     monthly_avg_spend: monthlyAvgSpend,
   };

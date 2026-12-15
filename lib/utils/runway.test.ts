@@ -111,4 +111,36 @@ describe("calculateRunway", () => {
     expect(r.monthly_avg_spend).toBe(2000);
     expect(r.monthly_budget_limit).toBe(4000); // 3000 + 12000/12
   });
+
+  it("treats a one-cent deficit as indefinite, not a million months", () => {
+    const r = calculateRunway(10000, 3000, 3000.01);
+    expect(r.months_remaining).toBe(Infinity);
+    expect(r.status).toBe("green");
+    expect(r.label).toBe("Indefinite");
+  });
+
+  it("treats breakeven from summed floats as indefinite", () => {
+    const spend = 0.1 + 0.2; // 0.30000000000000004
+    const r = calculateRunway(10000, 0.3, spend);
+    expect(r.months_remaining).toBe(Infinity);
+    expect(r.label).toBe("Indefinite");
+  });
+
+  it("keeps status and label consistent when the label rounds up", () => {
+    // 5.96 months shows as ~6 months, so it must be green
+    const a = calculateRunway(5960, 0, 1000);
+    expect(a.label).toBe("~6 months left");
+    expect(a.status).toBe("green");
+    // 2.96 months shows as ~3 months, so it must be yellow
+    const b = calculateRunway(2960, 0, 1000);
+    expect(b.label).toBe("~3 months left");
+    expect(b.status).toBe("yellow");
+  });
+
+  it("keeps exact boundaries at 6, 3 and 1 months", () => {
+    expect(calculateRunway(6000, 0, 1000).status).toBe("green");
+    expect(calculateRunway(3000, 0, 1000).status).toBe("yellow");
+    expect(calculateRunway(1000, 0, 1000).status).toBe("orange");
+    expect(calculateRunway(940, 0, 1000).status).toBe("red");
+  });
 });
