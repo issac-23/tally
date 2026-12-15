@@ -615,6 +615,26 @@ describe("a repeating expense with no merchant", () => {
     }
   });
 
+  // Backdating logs history: only a row that would become the newest is a price.
+  it("lets an older row join at another amount, logged or edited in", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions[2].amount = 20;
+    expect((await createTransaction(store, USER, unnamed({ date: "2026-08-01" }))).ok).toBe(true);
+    data.transactions.push({ ...data.transactions[0], id: "x", amount: 10, date: "2026-07-01", recurrence: "once" });
+    expect((await updateTransaction(store, USER, "x", unnamed({ amount: 10, date: "2026-07-01" }))).ok).toBe(true);
+  });
+
+  it("lets today's price in under a future-dated row at a new one", async () => {
+    const { store, data } = seedUnnamed();
+    data.transactions.push({ ...data.transactions[0], id: "t4", amount: 20, date: "2027-01-01" });
+    expect((await createTransaction(store, USER, unnamed({ date: "2026-11-20" }))).ok).toBe(true);
+  });
+
+  it("refuses a row on the newest row's day at another amount", async () => {
+    const { store } = seedUnnamed();
+    expect(await createTransaction(store, USER, unnamed({ amount: 10, date: "2026-11-01" }))).toEqual(refused);
+  });
+
   it("lets a row already in the series change its price", async () => {
     const { store, data } = seedUnnamed();
     expect((await updateTransaction(store, USER, "t3", unnamed({ amount: 20, date: "2026-11-01" }))).ok).toBe(true);

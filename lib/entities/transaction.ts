@@ -39,13 +39,18 @@ function unnamedRepeating(fields: TransactionFields): boolean {
 }
 
 /**
- * Whether the series `fields` would join is at another amount now, so it's
- * likely a different expense that would hide inside it (#230). Its newest
- * row is the current price, so a past price rise doesn't count.
+ * Whether `fields` would become the newest row of its series at another
+ * amount than the current one, so it's likely a different expense that would
+ * hide the first (#230). A past price rise, or an older row logged as
+ * history, doesn't count.
  */
 function differsFromSeries(rows: TransactionRecord[], fields: TransactionFields): boolean {
   const head = seriesHead(rows, fields);
-  return !!head && Math.round(Number(head.amount) * 100) !== Math.round(fields.amount * 100);
+  return (
+    !!head &&
+    fields.date >= head.date &&
+    Math.round(Number(head.amount) * 100) !== Math.round(fields.amount * 100)
+  );
 }
 
 export async function createTransaction(

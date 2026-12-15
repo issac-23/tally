@@ -166,6 +166,15 @@ describe("the entity writes against the demo store", () => {
     expect(await transactions.deleteTransaction(store, u, "demo-tx-1")).toEqual(message);
   });
 
+  // Every repeating demo row has a merchant, so the unnamed-series check
+  // (#230) never answers before the store's refusal.
+  it("says the demo message for an unnamed repeating expense", async () => {
+    const store = createReadOnlyDemoStore();
+    const expense = { amount: 3.21, category_id: "demo-cat-subscriptions", merchant: null, date: "2026-01-01", recurrence: "monthly" };
+    expect(await transactions.createTransaction(store, DEMO_USER_ID, expense)).toEqual(message);
+    expect(await transactions.updateTransaction(store, DEMO_USER_ID, "demo-tx-1", expense)).toEqual(message);
+  });
+
   it("is a message to show, not a failure to log", () => {
     expect(DEMO_READ_ONLY).toBe("This is a demo, so changes aren't saved.");
     expect(failStore("act", { kind: "read-only" })).toEqual(message);
