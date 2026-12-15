@@ -63,7 +63,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
             onChange={(e) => setFilter({ ...filter, query: e.target.value })}
             placeholder="Search merchant, note or category…"
             aria-label="Search transactions"
-            className="w-full rounded border border-[var(--color-border-strong)] bg-white py-2.5 pl-9 pr-3 text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]"
+            className="w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] py-2.5 pl-9 pr-3 text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]"
           />
         </div>
 
@@ -71,7 +71,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
           value={filter.categoryId}
           onChange={(e) => setFilter({ ...filter, categoryId: e.target.value })}
           aria-label="Filter by category"
-          className="rounded border border-[var(--color-border-strong)] bg-white px-3 py-2.5 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] sm:w-48"
+          className="rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2.5 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] sm:w-48"
         >
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -90,7 +90,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
           className={`inline-flex shrink-0 items-center justify-center gap-2 rounded border px-3 py-2.5 text-sm font-medium transition-colors ${
             filter.recurringOnly
               ? "border-[var(--color-brand)] bg-[var(--color-brand-subtle)] text-[var(--color-brand)]"
-              : "border-[var(--color-border-strong)] bg-white text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface)]"
+              : "border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface)]"
           }`}
         >
           <Repeat size={15} aria-hidden />
@@ -167,7 +167,7 @@ function NoMatches({ onClear }: { onClear: () => void }) {
       <button
         type="button"
         onClick={onClear}
-        className="mt-4 rounded border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
+        className="mt-4 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
       >
         Clear filters
       </button>

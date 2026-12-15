@@ -29,7 +29,7 @@ interface IncomeSourcesProps {
 }
 
 const FIELD_CLASS =
-  "w-full rounded border border-[var(--color-border-strong)] bg-white px-3 py-2 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]";
+  "w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2 text-sm text-[var(--color-foreground)] transition-all focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)]";
 
 export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
   const [adding, setAdding] = useState(false);
@@ -72,7 +72,7 @@ export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
         >
           <Plus size={15} aria-hidden />
           Add income
@@ -258,7 +258,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
         <button
           type="button"
           onClick={onDone}
-          className="rounded border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)]"
+          className="rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)]"
         >
           Cancel
         </button>

@@ -76,7 +76,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
           }}
           maxLength={MAX_CATEGORY_NAME_LENGTH}
           placeholder="Books, School, Coffee..."
-          className="t-input w-full rounded border border-[var(--color-border-strong)] bg-white px-3 py-2.5 text-[var(--color-foreground)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] [&.is-error]:border-[var(--color-status-red)]"
+          className="t-input w-full rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-3 py-2.5 text-[var(--color-foreground)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-subtle)] [&.is-error]:border-[var(--color-status-red)]"
         />
       </div>
 
@@ -202,7 +202,7 @@ function CategoryRow({ category }: { category: CustomCategory }) {
           disabled={isPending}
           className={`shrink-0 rounded px-2 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
             confirming
-              ? "bg-[var(--color-status-red-bg)] text-[var(--color-status-red)] hover:bg-[var(--color-status-red)] hover:text-white"
+              ? "bg-[var(--color-status-red-bg)] text-[var(--color-status-red)] hover:bg-[var(--color-status-red)] hover:text-[var(--color-background)]"
               : "text-[var(--color-foreground-muted)] hover:bg-[var(--color-status-red-bg)] hover:text-[var(--color-status-red)]"
           }`}
         >

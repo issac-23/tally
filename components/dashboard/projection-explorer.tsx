@@ -4,12 +4,18 @@ import { useMemo, useState } from "react";
 import { RotateCcw, TrendingDown } from "lucide-react";
 import { RunwayProjection } from "@/components/charts/runway-projection";
 import { formatCurrency } from "@/lib/utils/format";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { calculateRunway } from "@/lib/utils/runway";
 import {
   projectSavings,
   type ProjectionScale,
   type SavingsProjection,
 } from "@/lib/utils/projection";
+import {
+  RunwayFigure,
+  RunwayNeedsData,
+  statusMessage,
+} from "@/components/dashboard/runway-card";
 import {
   formatMonthSpan,
   runwayDelta,
@@ -45,9 +51,16 @@ interface ProjectionExplorerProps {
  * only for today's numbers.
  *
  * All the maths is the same pure code the server uses (projectSavings,
- * calculateRunway), so dragging the slider is just re-running it with a
- * different spend figure. Nothing is persisted and nothing is fetched.
+ * calculateRunway), so dragging the pen is just re-running it with a
+ * different spend figure. Nothing is persisted and nothing is fetched. It
+ * owns the runway figure as well as the chart, because both move with it.
  */
+const RANGES = [
+  [6, "6M"],
+  [12, "1Y"],
+  [24, "2Y"],
+] as const;
+
 export function ProjectionExplorer({
   savings,
   monthlyIncome,
@@ -58,6 +71,12 @@ export function ProjectionExplorer({
   hasSpendingData,
 }: ProjectionExplorerProps) {
   const [spend, setSpend] = useState(monthlyAvgSpend);
+  // 6M / 1Y / 2Y on a monthly window. Short runways get a day or week step
+  // chosen on the server, and the range row isn't offered for those.
+  const [horizon, setHorizon] = useState(
+    RANGES.some(([months]) => months === scale.periods) ? scale.periods : 12,
+  );
+  const view = scale.unit === "month" ? { ...scale, periods: horizon } : scale;
 
   const ceiling = useMemo(
     () => sliderCeiling(monthlyAvgSpend, monthlyIncome),
@@ -74,14 +93,14 @@ export function ProjectionExplorer({
     savings,
     incomeSchedule,
     monthlyAvgSpend,
-    scale
+    view
   );
 
   const runway = isExploring
     ? calculateRunway(savings, monthlyIncome, spend)
     : baseRunway;
   const projection = isExploring
-    ? projectSavings(savings, incomeSchedule, spend, scale)
+    ? projectSavings(savings, incomeSchedule, spend, view)
     : baseProjection;
 
   const delta = runwayDelta(
@@ -94,69 +113,134 @@ export function ProjectionExplorer({
     Math.round(tightSpend(savings, monthlyIncome, monthlyAvgSpend) / step) * step
   );
 
+  // Room above both lines, rounded to a readable axis top. The chart holds
+  // this still for the length of a drag so the axis doesn't move under it.
+  const top =
+    Math.max(
+      1,
+      ...baseProjection.points.map((p) => p.balance),
+      ...projection.points.map((p) => p.balance)
+    ) * 1.1;
+  const magnitude = 10 ** Math.floor(Math.log10(top));
+  const yMax =
+    ([1, 2, 2.5, 5, 10].find((m) => m * magnitude >= top) ?? 10) * magnitude;
+
+  const budgetLine = projectSavings(
+    savings,
+    incomeSchedule,
+    baseRunway.monthly_budget_limit,
+    view
+  );
+
+  const spendText = formatCurrency(isExploring ? spend : monthlyAvgSpend, {
+    showCents: false,
+  });
+  const lastIndex = projection.points.length - 1;
+  const summary =
+    `Savings projection: ${formatCurrency(projection.points[0].balance, { showCents: false })} today, ` +
+    `${formatCurrency(projection.points[lastIndex].balance, { showCents: false })} by ${monthLabels[lastIndex] ?? "the end"}.` +
+    (projection.depletionMonth !== null
+      ? ` Savings run out in about ${formatMonthSpan(projection.depletionMonth)}.`
+      : "");
+
   return (
-    <section className="rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 sm:p-6">
-      <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2 className="font-display text-h1 text-[var(--color-foreground)]">
-          Savings projection
-        </h2>
-        {hasSpendingData || isExploring ? (
-          <Caption projection={projection} />
-        ) : (
-          <span className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
-            Needs spending data
-          </span>
-        )}
-      </div>
+    <section className="space-y-6">
+      {!hasSpendingData && !isExploring ? (
+        <RunwayNeedsData runway={runway} />
+      ) : (
+        <RunwayFigure runway={runway} hypothetical={isExploring}>
+          {isExploring ? (
+            <p>
+              At{" "}
+              <span className="tabular-nums">
+                <RollingNumber
+                  value={spend}
+                  format={(v) => formatCurrency(v, { showCents: false })}
+                />
+              </span>
+              /mo instead of{" "}
+              {formatCurrency(monthlyAvgSpend, { showCents: false })}/mo
+              <DeltaText delta={delta} spendDiff={spendDiff} />. Nothing is
+              saved.
+            </p>
+          ) : (
+            <p>{statusMessage(runway)}</p>
+          )}
+        </RunwayFigure>
+      )}
 
-      <p className="mb-4 text-xs text-[var(--color-foreground-muted)]">
-        {isExploring ? (
-          <>
-            Hypothetical: {formatCurrency(monthlyIncome)}/mo income and{" "}
-            {formatCurrency(spend)}/mo spending. The faint line is where you
-            actually stand.
-          </>
-        ) : hasSpendingData ? (
-          <>
-            Based on {formatCurrency(monthlyIncome)}/mo income and{" "}
-            {formatCurrency(monthlyAvgSpend)}/mo average spending.
-          </>
-        ) : (
-          <>
-            Assumes {formatCurrency(monthlyIncome)}/mo income and no spending
-            yet — log expenses to see a real curve.
-          </>
-        )}
-      </p>
+      <div className="border-t border-[var(--color-foreground)] pt-3">
+        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="font-display text-h1 text-[var(--color-foreground)]">
+            Savings projection
+          </h2>
+          {hasSpendingData || isExploring ? (
+            <Caption projection={projection} />
+          ) : (
+            <span className="label-mono">Needs spending data</span>
+          )}
+        </div>
+        <p className="text-sm text-[var(--color-foreground-muted)]">
+          {isExploring ? "With" : hasSpendingData ? "Based on" : "Assumes"}{" "}
+          {formatCurrency(monthlyIncome)}/mo income and{" "}
+          {hasSpendingData || isExploring ? `${spendText}/mo spending` : "no spending yet"}.
+          {isExploring && " The faint line is where you actually stand."} The dash-dot rule is the recommended budget.
+        </p>
 
-      <RunwayProjection
-        projection={projection}
-        monthLabels={monthLabels}
-        baseline={isExploring ? baseProjection : null}
-        lineColor={
-          projection.depletionMonth !== null
-            ? "var(--color-status-red)"
-            : "var(--color-status-green)"
-        }
-      />
+        <RunwayProjection
+          projection={projection}
+          monthLabels={monthLabels}
+          yMax={yMax}
+          baseline={isExploring ? baseProjection : null}
+          budgetLine={budgetLine}
+          summary={summary}
+          pen={{
+            spend: isExploring ? spend : monthlyAvgSpend,
+            ceiling,
+            step,
+            onSpendChange: setSpend,
+            valueText: `${spendText} a month: ${runway.label}`,
+          }}
+        />
 
-      <div className="border-t border-[var(--color-border)] pt-4">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <label
-            htmlFor="what-if-spend"
-            className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]"
+        {scale.unit === "month" && (
+          <div
+            role="group"
+            aria-label="Projection range"
+            className="mt-1 flex items-center gap-1 pl-[52px]"
           >
-            What if I spent
-          </label>
+            {RANGES.map(([months, label]) => (
+              <button
+                key={months}
+                type="button"
+                aria-pressed={horizon === months}
+                onClick={() => setHorizon(months)}
+                className={`touch-target inline-flex h-8 min-w-11 items-center justify-center rounded px-2 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${
+                  horizon === months
+                    ? "bg-[var(--color-foreground)] text-[var(--color-background)]"
+                    : "text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="text-sm text-[var(--color-foreground-muted)]">
+            Drag the pen at the end of the line, or focus it and use the arrow
+            keys, to try a different monthly spend.
+          </p>
           <div className="flex items-center gap-1">
             {spend !== tight && (
               <button
                 type="button"
                 onClick={() => setSpend(tight)}
                 title="Jump to a spending level that leaves about two months of savings"
-                className="touch-target inline-flex items-center gap-1.5 rounded px-2 text-xs font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
+                className="touch-target inline-flex items-center gap-1.5 rounded px-2 text-sm font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
               >
-                <TrendingDown size={12} aria-hidden />
+                <TrendingDown size={14} aria-hidden />
                 Try tighter spending
               </button>
             )}
@@ -164,134 +248,72 @@ export function ProjectionExplorer({
               <button
                 type="button"
                 onClick={() => setSpend(monthlyAvgSpend)}
-                className="touch-target inline-flex items-center gap-1.5 rounded px-2 text-xs font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
+                className="touch-target inline-flex items-center gap-1.5 rounded px-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
               >
-                <RotateCcw size={12} aria-hidden />
+                <RotateCcw size={14} aria-hidden />
                 Reset
               </button>
             )}
           </div>
         </div>
-
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <p className="text-2xl font-bold tabular-nums text-[var(--color-foreground)]">
-            {/* Untouched, show the real figure. A range input snaps its value
-                to the step, so `spend` starts a few dollars off the true burn
-                rate and would disagree with the runway card. */}
-            {formatCurrency(isExploring ? spend : monthlyAvgSpend, {
-              showCents: false,
-            })}
-            <span className="ml-1 text-sm font-normal text-[var(--color-foreground-muted)]">
-              /mo
-            </span>
-          </p>
-          {isExploring && (
-            <span
-              className="text-sm font-medium tabular-nums"
-              style={{
-                color:
-                  spendDiff < 0
-                    ? "var(--color-status-green)"
-                    : "var(--color-status-red)",
-              }}
-            >
-              {spendDiff < 0 ? "−" : "+"}
-              {formatCurrency(Math.abs(spendDiff), { showCents: false })}
-            </span>
-          )}
-        </div>
-
-        <input
-          id="what-if-spend"
-          type="range"
-          min={0}
-          max={ceiling}
-          step={step}
-          value={spend}
-          onChange={(e) => setSpend(Number(e.target.value))}
-          aria-describedby="what-if-result"
-          className="mt-3 w-full"
-        />
-        <div
-          className="mt-1 flex justify-between text-[10px] uppercase tracking-widest text-[var(--color-foreground-muted)]"
-          aria-hidden
-        >
-          <span>{formatCurrency(0, { showCents: false })}</span>
-          <span>{formatCurrency(ceiling, { showCents: false })}</span>
-        </div>
-
-        {/* aria-live so a screen reader hears the outcome, not just the value */}
-        <p
-          id="what-if-result"
-          aria-live="polite"
-          className="mt-3 text-sm leading-relaxed text-[var(--color-foreground-muted)]"
-        >
-          {!hasSpendingData && !isExploring ? (
-            <>Drag to see how a spending habit would shape your runway.</>
-          ) : (
-            <>
-              {/* Keyed on the label so the sentence fades in when the runway
-                  changes, not on every pixel of the drag. */}
-              <span
-                key={runway.label}
-                className="t-fade-in font-medium text-[var(--color-foreground)]"
-              >
-                {runway.label}
-              </span>
-              {delta.kind === "gain" && (
-                <>
-                  {" — "}
-                  <span className="font-medium text-[var(--color-status-green)]">
-                    {formatMonthSpan(delta.months)} longer
-                  </span>{" "}
-                  than your current pace.
-                </>
-              )}
-              {delta.kind === "loss" && (
-                <>
-                  {" — "}
-                  <span className="font-medium text-[var(--color-status-red)]">
-                    {formatMonthSpan(delta.months)} shorter
-                  </span>{" "}
-                  than your current pace.
-                </>
-              )}
-              {delta.kind === "becomes-indefinite" && (
-                <>
-                  {" — "}you&apos;d be saving rather than drawing down.
-                </>
-              )}
-              {delta.kind === "loses-indefinite" && (
-                <>
-                  {" — "}you&apos;d start drawing down instead of saving.
-                </>
-              )}
-              {delta.kind === "both-indefinite" && isExploring && (
-                <>
-                  {" — "}
-                  <span
-                    className="font-medium"
-                    style={{
-                      color:
-                        spendDiff < 0
-                          ? "var(--color-status-green)"
-                          : "var(--color-status-red)",
-                    }}
-                  >
-                    {formatCurrency(Math.abs(spendDiff), { showCents: false })}
-                    /mo {spendDiff < 0 ? "more" : "less"}
-                  </span>{" "}
-                  into savings than your current pace.
-                </>
-              )}
-              {(delta.kind === "same" || delta.kind === "both-indefinite") &&
-                !isExploring && <> at your current pace.</>}
-            </>
-          )}
-        </p>
       </div>
     </section>
   );
+}
+
+/** " — 2.1 months longer than your current pace", or nothing. */
+function DeltaText({
+  delta,
+  spendDiff,
+}: {
+  delta: ReturnType<typeof runwayDelta>;
+  spendDiff: number;
+}) {
+  switch (delta.kind) {
+    case "gain":
+      return (
+        <>
+          , your savings last{" "}
+          <span className="font-medium text-[var(--color-status-green)]">
+            {formatMonthSpan(delta.months)} longer
+          </span>
+        </>
+      );
+    case "loss":
+      return (
+        <>
+          , your savings run out{" "}
+          <span className="font-medium text-[var(--color-status-red)]">
+            {formatMonthSpan(delta.months)} sooner
+          </span>
+        </>
+      );
+    case "becomes-indefinite":
+      return <>, you&apos;d be saving rather than drawing down</>;
+    case "loses-indefinite":
+      return <>, you&apos;d start drawing down instead of saving</>;
+    case "both-indefinite":
+      return (
+        <>
+          , you&apos;d put{" "}
+          <span
+            className="font-medium"
+            style={{
+              color:
+                spendDiff < 0
+                  ? "var(--color-status-green)"
+                  : "var(--color-status-red)",
+            }}
+          >
+            {formatCurrency(Math.abs(spendDiff), { showCents: false })}/mo{" "}
+            {spendDiff < 0 ? "more" : "less"}
+          </span>{" "}
+          into savings
+        </>
+      );
+    case "same":
+      return null;
+  }
 }
 
 function Caption({ projection }: { projection: SavingsProjection }) {
@@ -299,7 +321,7 @@ function Caption({ projection }: { projection: SavingsProjection }) {
     // Days once it's under a month, so this doesn't read "~0.6 months" next
     // to a runway card already saying "18 days left".
     return (
-      <span className="text-xs font-medium uppercase tracking-widest text-[var(--color-status-red)]">
+      <span className="label-mono" style={{ color: "var(--color-status-red)" }}>
         Depletes in ~{formatMonthSpan(projection.depletionMonth)}
       </span>
     );
@@ -309,20 +331,20 @@ function Caption({ projection }: { projection: SavingsProjection }) {
   // contradict a line that visibly turns down.
   if (projection.isDepleting) {
     return (
-      <span className="text-xs font-medium uppercase tracking-widest text-[var(--color-status-orange)]">
+      <span className="label-mono" style={{ color: "var(--color-status-orange)" }}>
         Savings fall later on
       </span>
     );
   }
   if (projection.monthlyNet > 0) {
     return (
-      <span className="text-xs font-medium uppercase tracking-widest text-[var(--color-status-green)]">
+      <span className="label-mono" style={{ color: "var(--color-status-green)" }}>
         On track to keep saving
       </span>
     );
   }
   return (
-    <span className="text-xs font-medium uppercase tracking-widest text-[var(--color-foreground-muted)]">
+    <span className="label-mono">
       Holding steady
     </span>
   );

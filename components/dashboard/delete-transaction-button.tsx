@@ -43,7 +43,7 @@ export function DeleteTransactionButton({ id }: DeleteTransactionButtonProps) {
         onClick={handleClick}
         disabled={isPending}
         aria-label="Confirm delete"
-        className="touch-target shrink-0 px-2.5 py-1.5 -mr-2 rounded text-xs font-medium bg-[var(--color-status-red-bg)] text-[var(--color-status-red)] hover:bg-[var(--color-status-red)] hover:text-white transition-colors disabled:opacity-60"
+        className="touch-target shrink-0 px-2.5 py-1.5 -mr-2 rounded text-xs font-medium bg-[var(--color-status-red-bg)] text-[var(--color-status-red)] hover:bg-[var(--color-status-red)] hover:text-[var(--color-background)] transition-colors disabled:opacity-60"
       >
         {/* transitions.dev text-states-swap: the label moves from the ask to
             the in-flight state instead of cutting between two words on the

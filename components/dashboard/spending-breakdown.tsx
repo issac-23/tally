@@ -59,36 +59,48 @@ export function SpendingBreakdown({
             </div>
           </div>
 
-          {/* Breakdown list */}
-          <ul className="space-y-3.5">
+          {/* Right-aligned tabular grid: spent and share of the total.
+              One thin ink bar per row; category colour stays on the icon. */}
+          <div role="table" aria-label={title} className="text-sm">
+            <div
+              role="row"
+              className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] gap-x-4 border-b border-[var(--color-border)] pb-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-foreground-muted)]"
+            >
+              <span role="columnheader">Name</span>
+              <span role="columnheader" className="text-right">Spent</span>
+              <span role="columnheader" className="text-right">Share</span>
+            </div>
             {visible.map((s) => (
-              <li key={s.category.id} className="space-y-1.5">
-                <div className="flex items-center gap-2.5 text-sm">
-                  <span
-                    className="shrink-0"
-                    style={{ color: s.category.color }}
-                  >
-                    <CategoryIcon name={s.category.icon} size={14} />
+              <div
+                key={s.category.id}
+                role="row"
+                className="border-b border-[var(--color-border)] py-2.5"
+              >
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-center gap-x-4">
+                  <span role="cell" className="flex min-w-0 items-center gap-2.5">
+                    <span className="shrink-0" style={{ color: s.category.color }}>
+                      <CategoryIcon name={s.category.icon} size={14} />
+                    </span>
+                    <span className="truncate text-[var(--color-foreground)]">
+                      {s.category.name}
+                    </span>
                   </span>
-                  <span className="flex-1 text-[var(--color-foreground)] truncate">
-                    {s.category.name}
-                  </span>
-                  <span className="shrink-0 text-[var(--color-foreground-muted)] tabular-nums">
+                  <span role="cell" className="text-right tabular-nums text-[var(--color-foreground)]">
                     {formatCurrency(s.amount)}
                   </span>
+                  <span role="cell" className="text-right tabular-nums text-[var(--color-foreground-muted)]">
+                    {Math.round(s.share * 100)}%
+                  </span>
                 </div>
-                <div className="h-1 bg-[var(--color-surface)] overflow-hidden">
+                <div aria-hidden className="mt-1.5 h-0.5 bg-[var(--color-surface)]">
                   <div
-                    className="h-full"
-                    style={{
-                      width: `${Math.max(2, s.share * 100)}%`,
-                      backgroundColor: s.category.color,
-                    }}
+                    className="h-full bg-[var(--color-foreground-muted)]"
+                    style={{ width: `${Math.max(1, s.share * 100)}%` }}
                   />
                 </div>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
 
           {hidden > 0 && (
             <p className="flex items-center justify-between border-t border-[var(--color-border)] pt-3 text-sm text-[var(--color-foreground-muted)]">

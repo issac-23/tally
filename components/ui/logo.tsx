@@ -19,7 +19,7 @@ export function Logo({ size = "md", withWordmark = false }: LogoProps) {
       <div
         className={`${styles.box} bg-[var(--color-brand)] flex items-center justify-center`}
       >
-        <span className={`${styles.text} text-white font-bold`}>T</span>
+        <span className={`${styles.text} text-[var(--color-on-brand)] font-bold`}>T</span>
       </div>
       {withWordmark && (
         <span className="font-bold text-lg text-[var(--color-foreground)]">
