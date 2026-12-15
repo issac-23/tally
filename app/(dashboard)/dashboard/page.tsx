@@ -64,6 +64,11 @@ export default async function DashboardPage() {
     user.email ||
     "there";
 
+  // Panel indices run on from the readout row's 01 to 03, skipping panels
+  // that don't render.
+  let panel = 3;
+  const nextIndex = () => String(++panel).padStart(2, "0");
+
   return (
     <main className="px-4 py-6 sm:px-6 sm:py-10">
       <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
@@ -97,14 +102,14 @@ export default async function DashboardPage() {
             rather than "This week": the util measures a trailing window. */}
         <section
           aria-label="Spending readout"
-          className="t-reveal grid grid-cols-2 border-t border-[var(--color-foreground)] sm:grid-cols-[1fr_1fr_2fr]"
+          className="t-reveal grid grid-cols-2 border border-[var(--color-border)] border-t-[var(--color-foreground)] sm:grid-cols-[1fr_1fr_2fr]"
           style={{ "--i": 2 } as CSSProperties}
         >
-          <Readout label="Today">{formatCurrency(summary.today)}</Readout>
-          <Readout label="Last 7 days" divided>
+          <Readout index="01" label="Today">{formatCurrency(summary.today)}</Readout>
+          <Readout index="02" label="Last 7 days" divided>
             {formatCurrency(summary.this_week)}
           </Readout>
-          <Readout label="Budget vs spending" wide>
+          <Readout index="03" label="Budget vs spending" wide>
             <BudgetVsSpending
               budget={runway.monthly_budget_limit}
               spending={runway.monthly_avg_spend}
@@ -115,19 +120,26 @@ export default async function DashboardPage() {
 
         {/* Sits directly under the runway, because it explains the burn rate
             the runway is built on: how much of it you can't choose. */}
-        <div className="t-reveal" style={{ "--i": 3 } as CSSProperties}>
+        <Cell index={nextIndex()} className="t-reveal" style={{ "--i": 3 } as CSSProperties}>
           <CommittedPanel summary={commitments} />
-        </div>
+        </Cell>
 
         {/* Secondary tier: the next 30 days as a strip, then the detail. */}
         <div
           className="t-reveal space-y-6 sm:space-y-8"
           style={{ "--i": 4 } as CSSProperties}
         >
-        <UpcomingPanel summary={upcoming} />
+        <Cell index={nextIndex()}>
+          <UpcomingPanel summary={upcoming} />
+        </Cell>
 
-        <BudgetPanel budgets={budgets} />
+        {budgets.length > 0 && (
+          <Cell index={nextIndex()}>
+            <BudgetPanel budgets={budgets} />
+          </Cell>
+        )}
 
+        <Cell index={nextIndex()}>
         <BreakdownTabs
           category={
             <SpendingBreakdown
@@ -145,6 +157,7 @@ export default async function DashboardPage() {
             />
           }
         />
+        </Cell>
         </div>
 
         {/* Recent transactions */}
@@ -163,6 +176,7 @@ export default async function DashboardPage() {
             )}
           </div>
 
+          <Cell index={nextIndex()}>
           {recent.length > 0 ? (
             <ul className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded overflow-hidden">
               {recent.map((t, i) => (
@@ -188,18 +202,46 @@ export default async function DashboardPage() {
               </p>
             </div>
           )}
+          </Cell>
         </section>
       </div>
     </main>
   );
 }
 
+/**
+ * A panel with a tiny index on its top rule, like the numbered cells of an
+ * instrument panel. Decoration only, so hidden from screen readers.
+ */
+function Cell({
+  index,
+  className = "",
+  style,
+  children,
+}: {
+  index: string;
+  className?: string;
+  style?: CSSProperties;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`relative ${className}`} style={style}>
+      <span aria-hidden className="cell-index">
+        {index}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 function Readout({
+  index,
   label,
   divided = false,
   wide = false,
   children,
 }: {
+  index: string;
   label: string;
   divided?: boolean;
   wide?: boolean;
@@ -207,15 +249,21 @@ function Readout({
 }) {
   return (
     <div
-      className={`min-w-0 py-3 ${
+      className={`relative min-w-0 px-4 py-3 ${
         wide
-          ? "col-span-2 border-t border-[var(--color-border)] sm:col-span-1 sm:border-l sm:border-t-0 sm:pl-4"
+          ? "col-span-2 border-t border-[var(--color-border)] sm:col-span-1 sm:border-l sm:border-t-0"
           : divided
-            ? "border-l border-[var(--color-border)] pl-4"
-            : "pr-4"
+            ? "border-l border-[var(--color-border)]"
+            : ""
       }`}
     >
-      <p className="label-mono">{label}</p>
+      <span
+        aria-hidden
+        className="absolute right-2 top-2 font-mono text-[10px] text-[var(--color-foreground-subtle)]"
+      >
+        {index}
+      </span>
+      <p className="label-mono label-bracket">{label}</p>
       <div className="font-display mt-0.5 text-3xl text-[var(--color-foreground)]">
         {children}
       </div>

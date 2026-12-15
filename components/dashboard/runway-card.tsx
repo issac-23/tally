@@ -71,7 +71,7 @@ export function RunwayFigure({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h1 className="label-mono">
+        <h1 className="label-mono label-bracket">
           {hypothetical ? "Runway, if you spent this" : "Runway"}
         </h1>
         <span
@@ -133,7 +133,7 @@ export function RunwayNeedsData({ runway }: { runway: RunwayInfo }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3">
-        <h1 className="label-mono">Runway</h1>
+        <h1 className="label-mono label-bracket">Runway</h1>
         <span className="label-mono">Needs data</span>
       </div>
       <p className={`font-display mt-1 font-extrabold leading-[0.85] ${figureSize}`}>
