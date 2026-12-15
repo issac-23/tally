@@ -86,7 +86,8 @@ export async function updateTransaction(
   if (!updated.ok) return failStore("updateTransaction", updated.error, MESSAGES);
   if (!updated.value) return fail("That expense no longer exists.");
 
-  const was = before.value;
+  // A resumed row no longer carries its old stop, so it must not win a stop clash.
+  const was = before.value && resumes ? { ...before.value, ends_on: null } : before.value;
   const after = validated.fields;
   // Nothing joins, leaves or moves within a series unless its key or date changed.
   const oneOffs = was?.recurrence === "once" && after.recurrence === "once";
