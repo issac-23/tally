@@ -67,6 +67,10 @@ export async function createTransaction(
 
   // Read before adding: add doesn't say which row it made.
   const series = validated.fields.recurrence === "once" ? null : await store.transactions.listRecurring();
+  // Can't tell whether it would merge two expenses, so don't add it unchecked.
+  if (series && !series.ok && unnamedRepeating(validated.fields)) {
+    return failStore("createTransaction", series.error, MESSAGES);
+  }
   const was = series?.ok ? seriesHead(series.value, validated.fields) : undefined;
   if (series?.ok && unnamedRepeating(validated.fields) && differsFromSeries(series.value, validated.fields)) {
     return fail(UNNAMED_SERIES_MESSAGE);
@@ -83,6 +87,7 @@ export async function createTransaction(
       : stored(undefined);
   // The row itself saved, so don't report the create as failed over this.
   logIfFailed("createTransaction carry stop", stop);
+  logIfUnlanded("createTransaction carry stop", stop);
 
   return ok(PAGES.dashboard, PAGES.transactions);
 }
@@ -137,7 +142,9 @@ export async function updateTransaction(
       const retagged = ids.length > 0 ? await store.transactions.retag(userId, ids, after) : stored(undefined);
       logIfFailed("updateTransaction retag", retagged);
       const change: SeriesChange = { kind: "edit", before: was, after, retagged: retagged.ok ? ids : [] };
-      logIfFailed("updateTransaction carry stop", await applyEnds(store, userId, seriesWrites(series.value, change)));
+      const carried = await applyEnds(store, userId, seriesWrites(series.value, change));
+      logIfFailed("updateTransaction carry stop", carried);
+      logIfUnlanded("updateTransaction carry stop", carried);
     }
   }
 
@@ -159,6 +166,7 @@ export async function deleteTransaction(
     ? await applySeriesChange(store, userId, { kind: "delete", row: row.value })
     : row;
   logIfFailed("deleteTransaction carry stop", kept);
+  logIfUnlanded("deleteTransaction carry stop", kept);
 
   const removed = await store.transactions.remove(userId, id);
   if (!removed.ok) return failStore("deleteTransaction", removed.error);
@@ -258,4 +266,9 @@ async function applyEnds(store: Store, userId: string, writes: EndsOnWrite[]): P
 
 function logIfFailed(action: string, result: StoreResult<unknown>) {
   if (!result.ok) logStoreError(action, result.error);
+}
+
+/** A carry that came back ok but matched no row left the stop where it was. */
+function logIfUnlanded(action: string, result: StoreResult<unknown>) {
+  if (result.ok && result.value === false) console.error(`${action} landed on no row`);
 }
