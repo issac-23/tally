@@ -139,7 +139,7 @@ function CategoryList({ categories }: { categories: CustomCategory[] }) {
 
       {categories.length === 0 ? (
         <p className="text-sm text-[var(--color-foreground-muted)]">
-          None yet. The presets cover most spending — add one here when
+          None yet. The presets cover most spending. Add one here when
           something doesn&apos;t fit.
         </p>
       ) : (
@@ -150,7 +150,7 @@ function CategoryList({ categories }: { categories: CustomCategory[] }) {
             ))}
           </ul>
           <p className="mt-3 text-xs text-[var(--color-foreground-muted)]">
-            Removing a category keeps its expenses — they move to
+            Removing a category keeps its expenses and moves them to
             Uncategorized.
           </p>
         </>

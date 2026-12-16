@@ -55,9 +55,9 @@ const barlowCondensed = localFont({
 const themeCleanup = `try{localStorage.removeItem("tally-theme")}catch(e){}`;
 
 export const metadata: Metadata = {
-  title: "Tally — Personal Finance Tracker",
+  title: "Tally: Personal Finance Tracker",
   description:
-    "Track your spending, understand your runway, and take control of your finances.",
+    "Log your spending and see how long your savings will last.",
 };
 
 export default function RootLayout({

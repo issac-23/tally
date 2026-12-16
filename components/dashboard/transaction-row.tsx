@@ -61,7 +61,7 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
           {badge && (
             <span
               className="inline-flex shrink-0 items-center gap-1 border border-[var(--color-border-strong)] px-1.5 py-0.5 font-mono text-xs font-medium uppercase tracking-wide text-[var(--color-foreground-muted)]"
-              title={`Repeats ${badge.toLowerCase()} — counted every month toward your runway`}
+              title={`Repeats ${badge.toLowerCase()}, counted every month toward your runway`}
             >
               <Repeat size={9} aria-hidden />
               {badge}
