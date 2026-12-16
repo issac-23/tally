@@ -10,7 +10,7 @@ import { TimeZoneSync } from "@/components/time-zone-sync";
 
 const steps = [
   ["01", "Log what you spend", "Add expenses as they happen, or import a CSV from your bank."],
-  ["02", "Read the runway", "Tally sets your savings and income against your real pace and gives one number in months."],
+  ["02", "Read the runway", "One number, in months, from your savings, income and real spending."],
   ["03", "Try another pace", "Drag the pen to a different monthly spend and watch the line move. Nothing is saved."],
 ] as const;
 

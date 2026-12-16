@@ -23,7 +23,7 @@ export default function OnboardingError({
     <main className="px-6 py-20">
       <ErrorPanel
         title="We couldn't start setting you up"
-        message="Something went wrong on the way to your account. Nothing has been saved yet."
+        message="Something went wrong setting up your account. Nothing has been saved yet."
         digest={error.digest}
       >
         <button
