@@ -73,7 +73,7 @@ export default async function EditTransactionPage({
           </Link>
         </div>
 
-        <div className="relative bg-[var(--color-surface-raised)] border border-[var(--color-border-strong)] p-5 sm:p-6">
+        <div className="relative bg-transparent border border-[var(--color-border-strong)] p-5 sm:p-6">
           <ExpenseForm
             categories={categories}
             transaction={transaction}

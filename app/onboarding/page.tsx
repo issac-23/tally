@@ -32,7 +32,7 @@ export default async function OnboardingPage() {
           </div>
         </div>
 
-        <div className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded p-6">
+        <div className="bg-transparent border border-[var(--color-border)] rounded p-6">
           <OnboardingForm initialSavings={profile?.savings_balance ?? 0} />
         </div>
 
