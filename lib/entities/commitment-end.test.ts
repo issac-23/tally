@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createMemoryStore, type MemoryData } from "@/lib/store/memory-store";
 import { recurringMonthlyTotal } from "@/lib/utils/recurrence";
 import {
@@ -11,6 +11,7 @@ import {
 } from "./transaction";
 import type { Store } from "./write";
 import { presetCategory, USER } from "@/lib/test-support";
+import { GENERIC_ERROR } from "@/lib/utils/errors";
 
 function seed(): { store: Store; data: MemoryData } {
   const tx = (id: string, date: string, over: Record<string, unknown> = {}) => ({
@@ -649,5 +650,74 @@ describe("a repeating expense with no merchant", () => {
     data.transactions[1].amount = 10;
     const result = await updateTransaction(store, USER, "t3", unnamed({ description: "note", date: "2026-11-01" }));
     expect(result.ok).toBe(true);
+  });
+});
+
+// Two gaps in the carry paths (#290). Ways each could go wrong:
+// - an unnamed repeating expense is added unchecked when the series read fails
+// - a named repeat or one-off is blocked by that same read failure
+// - a carry that matched no row (ok but false) is dropped without a trace on
+//   create, edit or delete
+// - logging it changes what the user is told
+function withTransactions(store: Store, over: Partial<Store["transactions"]>): Store {
+  return { ...store, transactions: { ...store.transactions, ...over } };
+}
+
+describe("a series read that fails when adding a repeating expense", () => {
+  const readFails = { ok: false, error: { kind: "failed", cause: new Error("read") } } as const;
+  const add = (merchant: string | null, recurrence = "monthly") =>
+    ({ ...fields(merchant), date: "2026-12-01", recurrence });
+
+  it("refuses an unnamed one, since it can't be checked against the series", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { store, data } = seed();
+    const broken = withTransactions(store, { listRecurring: async () => readFails });
+    expect(await createTransaction(broken, USER, add(null))).toEqual({ ok: false, error: GENERIC_ERROR });
+    expect(data.transactions).toHaveLength(3);
+    spy.mockRestore();
+  });
+
+  it("still adds a named one or a one-off", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { store, data } = seed();
+    const broken = withTransactions(store, { listRecurring: async () => readFails });
+    expect((await createTransaction(broken, USER, add("Netflix"))).ok).toBe(true);
+    expect((await createTransaction(broken, USER, add(null, "once"))).ok).toBe(true);
+    expect(data.transactions).toHaveLength(5);
+    spy.mockRestore();
+  });
+});
+
+describe("a carry that matches no row", () => {
+  async function stopped() {
+    const { store } = seed();
+    await stopRecurring(store, USER, "t3", "2026-11-27");
+    return withTransactions(store, { setEndsOn: async () => ({ ok: true, value: false }) });
+  }
+  const logged = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.some(([m]) => String(m).includes("landed on no row"));
+
+  it("is logged when a new row joins a stopped series", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await createTransaction(await stopped(), USER, { ...fields("Netflix"), date: "2026-11-15" });
+    expect(result.ok).toBe(true);
+    expect(logged(spy)).toBe(true);
+    spy.mockRestore();
+  });
+
+  it("is logged when an edit makes a stopped row a one-off", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await updateTransaction(await stopped(), USER, "t3", { ...fields("Netflix"), recurrence: "once" });
+    expect(result.ok).toBe(true);
+    expect(logged(spy)).toBe(true);
+    spy.mockRestore();
+  });
+
+  it("is logged when a stopped row is deleted", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await deleteTransaction(await stopped(), USER, "t3");
+    expect(result.ok).toBe(true);
+    expect(logged(spy)).toBe(true);
+    spy.mockRestore();
   });
 });
