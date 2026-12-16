@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RotateCcw, TrendingDown } from "lucide-react";
+import { RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
 import { RunwayProjection } from "@/components/charts/runway-projection";
 import { formatCurrency } from "@/lib/utils/format";
 import { RollingNumber } from "@/components/ui/rolling-number";
@@ -263,8 +263,12 @@ export function ProjectionExplorer({
                 title="Jump to a spending level that leaves about two months of savings"
                 className="touch-target inline-flex items-center gap-1.5 rounded px-2 text-sm font-medium text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
               >
-                <TrendingDown size={14} aria-hidden />
-                Try tighter spending
+                {tight > spend ? (
+                  <TrendingUp size={14} aria-hidden />
+                ) : (
+                  <TrendingDown size={14} aria-hidden />
+                )}
+                {tight > spend ? "Try higher spending" : "Try lower spending"}
               </button>
             )}
             {isExploring && (
