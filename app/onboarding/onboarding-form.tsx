@@ -43,7 +43,7 @@ export function OnboardingForm({ initialSavings = 0 }: OnboardingFormProps) {
     <form onSubmit={handleSubmit} className="space-y-6">
       <Field
         label="Current savings balance"
-        hint="Cash you have right now — checking, savings, however you think of it."
+        hint="Cash you have right now, in checking, savings or anywhere else."
         value={savings}
         onChange={setSavings}
       />

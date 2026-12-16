@@ -28,7 +28,7 @@ export default function DashboardError({
     <main className="px-6 py-20">
       <ErrorPanel
         title="We couldn't load your numbers"
-        message="Something went wrong reading your account. Your data is fine — this is a problem on the way to it."
+        message="Something went wrong reading your account. Your data is fine. The problem is in reaching it."
         digest={error.digest}
       >
         <button

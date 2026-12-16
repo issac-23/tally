@@ -23,7 +23,7 @@ export default async function NewTransactionPage() {
               Add an expense
             </h1>
             <p className="text-sm text-[var(--color-foreground-muted)]">
-              Quick log, only amount and category are required.
+              Only amount and category are required.
             </p>
           </div>
           <Link
