@@ -8,7 +8,7 @@ colors:
   grid-fine: "#d4ddd1"
   grid-major: "#c5d1c1"
   foreground: "#14202B"
-  foreground-muted: "#4F5B66"
+  foreground-muted: "#46525D"
   foreground-subtle: "#7A8590"
   border: "rgb(20 32 43 / 0.16)"
   border-strong: "rgb(20 32 43 / 0.34)"

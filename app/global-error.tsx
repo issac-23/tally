@@ -7,7 +7,8 @@ import { useEffect } from "react";
  * this has to supply its own <html> and <body>.
  *
  * That also means no fonts and no globals.css — the styling here is inline
- * on purpose, because the stylesheet may be exactly what didn't load.
+ * on purpose, because the stylesheet may be exactly what didn't load. The
+ * values are the DESIGN.md tokens copied by hand: keep them in step.
  */
 export default function GlobalError({
   error,
@@ -30,17 +31,17 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           padding: "2rem",
-          background: "#FDFCFA",
-          color: "#1C1A17",
+          background: "#E6ECE4",
+          color: "#14202B",
           fontFamily: "system-ui, -apple-system, sans-serif",
           textAlign: "center",
         }}
       >
         <div style={{ maxWidth: "24rem" }}>
-          <h1 style={{ fontSize: "1.125rem", fontWeight: 500, margin: 0 }}>
+          <h1 style={{ fontSize: "18px", fontWeight: 500, margin: 0 }}>
             Tally couldn&rsquo;t start
           </h1>
-          <p style={{ fontSize: "0.875rem", color: "#6B6660", marginTop: "0.75rem" }}>
+          <p style={{ fontSize: "16px", color: "#46525D", marginTop: "0.75rem" }}>
             Something failed before the page could load. Reloading usually
             fixes it.
           </p>
@@ -50,10 +51,10 @@ export default function GlobalError({
             style={{
               marginTop: "1.5rem",
               padding: "0.5rem 1rem",
-              fontSize: "0.875rem",
+              fontSize: "16px",
               fontWeight: 500,
-              color: "#fff",
-              background: "#C2410C",
+              color: "#FFFFFF",
+              background: "#1F4FBF",
               border: "none",
               borderRadius: "0.25rem",
               cursor: "pointer",
@@ -67,7 +68,7 @@ export default function GlobalError({
                 marginTop: "1rem",
                 fontFamily: "ui-monospace, monospace",
                 fontSize: "11px",
-                color: "#9A948C",
+                color: "#46525D",
               }}
             >
               {error.digest}
