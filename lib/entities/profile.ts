@@ -78,8 +78,16 @@ export async function completeOnboarding(
     if (!added.ok) {
       // Without the salary the user isn't really onboarded; reopen onboarding
       // so a retry can add it instead of hitting the already-onboarded path.
-      const reopened = await store.profiles.unmarkOnboarded(userId);
-      if (!reopened.ok) console.error("completeOnboarding: could not reopen onboarding", reopened.error);
+      // One retry: if onboarding can't be reopened the user is stuck on the
+      // dashboard, so say where the salary can still be added.
+      let reopened = await store.profiles.unmarkOnboarded(userId);
+      if (!reopened.ok) reopened = await store.profiles.unmarkOnboarded(userId);
+      if (!reopened.ok) {
+        console.error("completeOnboarding: could not reopen onboarding", reopened.error);
+        return fail(
+          "Your account is set up, but your salary wasn't saved. Add it under Settings, in Income."
+        );
+      }
       return failStore("completeOnboarding", added.error);
     }
   }
