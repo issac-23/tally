@@ -97,7 +97,10 @@ export function UpcomingPanel({ summary }: UpcomingPanelProps) {
                     )}
                   </span>
 
-                  <p className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--color-foreground)]">
+                  <p
+                    title={item.label}
+                    className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--color-foreground)]"
+                  >
                     {item.label}
                   </p>
 

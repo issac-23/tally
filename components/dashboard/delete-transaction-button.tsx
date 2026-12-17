@@ -53,7 +53,7 @@ export function DeleteTransactionButton({ id, label }: DeleteTransactionButtonPr
   }
 
   const errorText = error && (
-    <span role="alert" className="max-w-32 text-xs font-medium text-[var(--color-status-red)]">
+    <span role="alert" className="order-last basis-full text-right text-xs font-medium text-[var(--color-status-red)]">
       {error}
     </span>
   );
