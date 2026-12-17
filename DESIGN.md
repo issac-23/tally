@@ -59,7 +59,7 @@ All tokens live on `:root` in `app/globals.css`. Components read them as `bg-[va
 
 - **Paper** (`--color-background` #E6ECE4): the page ground. **Surface** (#DAE2D7) is the recessed fill, **Surface Raised** (#EFF3EC) is the lifted fill for lists and cards.
 - **Grid** (`--grid-fine` #d4ddd1, `--grid-major` #c5d1c1): the rules drawn on the body, see Ground.
-- **Ink** (`--color-foreground` #14202B): text, the Today line, the top rule of the readout strip. **Ink Muted** (#4F5B66) is secondary text and clears 4.5:1 on the paper. **Ink Subtle** (#7A8590) is decoration only: empty-state icons, rules, idle affordances, the scrollbar thumb. Never body text.
+- **Ink** (`--color-foreground` #14202B): text, the Today line, the top rule of the readout strip. **Ink Muted** (#46525D) is secondary text and clears 4.5:1 on the paper. **Ink Subtle** (#7A8590) is decoration only: empty-state icons, rules, idle affordances, the scrollbar thumb. Never body text.
 - **Hairlines** (`--color-border` ink at 16%, `--color-border-strong` at 34%): all dividers and cell borders are ink-tinted, not grey.
 - **Pen Blue** (`--color-brand` #1F4FBF; hover `--color-brand-light` #2D5FD3; wash `--color-brand-subtle` #D2DCEF; text on it `--color-on-brand` #FFFFFF): the trace, the primary button, the active tab, the focus ring, text selection.
 - **Status** (green #0B6B45, yellow #7D6000, orange #A4460C, red #B42318, each with a `-bg` tint): runway health, spending deltas and depletion only. They are never decoration.
