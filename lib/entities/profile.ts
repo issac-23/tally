@@ -83,9 +83,11 @@ export async function completeOnboarding(
       let reopened = await store.profiles.unmarkOnboarded(userId);
       if (!reopened.ok) reopened = await store.profiles.unmarkOnboarded(userId);
       if (!reopened.ok) {
+        console.error("completeOnboarding: salary not saved", added.error);
         console.error("completeOnboarding: could not reopen onboarding", reopened.error);
+        // Submitting again lands on the dashboard (the replay path), so say so.
         return fail(
-          "Your account is set up, but your salary wasn't saved. Add it under Settings, in Income."
+          "Your account is set up, but your salary wasn't saved. Submit again to open your dashboard, then add it under Settings, in Income."
         );
       }
       return failStore("completeOnboarding", added.error);
