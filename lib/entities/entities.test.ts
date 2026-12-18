@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createFixtureStore, resetFixtureStores } from "@/lib/dev/fixtures";
 import { addDays, latestDayOnEarth } from "@/lib/utils/calendar";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
@@ -346,5 +346,60 @@ describe("profile writes", () => {
 
     const sources = await store.incomeSources.list();
     expect(sources.ok && sources.value.map((s) => s.name)).toEqual(["Salary"]);
+  });
+
+  describe("when the salary insert fails", () => {
+    // `unmarkFailures` is how many reopen attempts fail before one works.
+    function failingStore(unmarkFailures: number) {
+      const base = fixture("new");
+      let left = unmarkFailures;
+      const calls = { unmark: 0 };
+      const store: Store & { calls: typeof calls } = {
+        calls,
+        ...base,
+        incomeSources: {
+          ...base.incomeSources,
+          add: async () => ({ ok: false, error: { kind: "failed", cause: new Error("boom") } }),
+        },
+        profiles: {
+          ...base.profiles,
+          unmarkOnboarded: async (...args) => {
+            calls.unmark++;
+            if (left-- > 0) return { ok: false, error: { kind: "failed", cause: new Error("boom") } };
+            return base.profiles.unmarkOnboarded(...args);
+          },
+        },
+      };
+      return store;
+    }
+    const onboarded = async (store: Store) => {
+      const profile = await store.profiles.get(USER_ID);
+      return profile.ok && profile.value?.onboarded;
+    };
+
+    beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+    afterEach(() => vi.restoreAllMocks());
+
+    it("fails and reopens onboarding", async () => {
+      const store = failingStore(0);
+      expect((await completeOnboarding(store, USER_ID, 5000, 3000)).ok).toBe(false);
+      expect(await onboarded(store)).toBe(false);
+      expect(store.calls.unmark).toBe(1);
+    });
+
+    it("retries the reopen once", async () => {
+      const store = failingStore(1);
+      expect((await completeOnboarding(store, USER_ID, 5000, 3000)).ok).toBe(false);
+      expect(await onboarded(store)).toBe(false);
+      expect(store.calls.unmark).toBe(2);
+    });
+
+    it("points to Settings when onboarding can't be reopened", async () => {
+      const store = failingStore(2);
+      const result = await completeOnboarding(store, USER_ID, 5000, 3000);
+      expect(result).toEqual({ ok: false, error: expect.stringMatching(/Settings, in Income/) });
+      expect(await onboarded(store)).toBe(true);
+      expect(store.calls.unmark).toBe(2);
+    });
   });
 });
