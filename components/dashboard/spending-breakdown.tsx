@@ -80,7 +80,10 @@ export function SpendingBreakdown({
                     <span className="shrink-0" style={{ color: s.category.color }}>
                       <CategoryIcon name={s.category.icon} size={14} />
                     </span>
-                    <span className="truncate text-[var(--color-foreground)]">
+                    <span
+                      className="truncate text-[var(--color-foreground)]"
+                      title={s.category.name}
+                    >
                       {s.category.name}
                     </span>
                   </span>

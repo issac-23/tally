@@ -39,7 +39,9 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
     // One row at every width. The old grid put the delete button in its own
     // column on mobile, which forced the amount onto a second line under the
     // icon and left the button floating in the gap beside it.
-    <div className="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+    // flex-wrap: a refused delete puts its message on its own line under the
+    // row instead of squeezing the name to nothing.
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
       <div
         className="w-10 h-10 rounded flex items-center justify-center shrink-0"
         style={{
@@ -53,11 +55,16 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
       </div>
 
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-[var(--color-foreground)] truncate">
+        <p
+          className="font-medium text-[var(--color-foreground)] truncate"
+          title={primary}
+        >
           {primary}
         </p>
         <p className="flex items-center gap-1.5 text-xs text-[var(--color-foreground-muted)]">
-          <span className="truncate">{secondary}</span>
+          <span className="truncate" title={secondary}>
+            {secondary}
+          </span>
           {badge && (
             <span
               className="inline-flex shrink-0 items-center gap-1 border border-[var(--color-border-strong)] px-1.5 py-0.5 font-mono text-xs font-medium uppercase tracking-wide text-[var(--color-foreground-muted)]"
@@ -79,12 +86,12 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
         </p>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3 sm:gap-0">
+      <div className="contents">
         <Link
           href={`/transactions/${t.id}/edit`}
           aria-label={`Edit ${primary === "—" ? "expense" : primary}`}
           title="Edit"
-          className="touch-target inline-flex items-center justify-center rounded p-2 text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
+          className="touch-target inline-flex items-center justify-center rounded p-2 sm:-mr-4 text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"
         >
           <Pencil size={16} aria-hidden />
         </Link>
