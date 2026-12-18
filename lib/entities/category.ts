@@ -27,6 +27,11 @@ export async function createCategory(
   if (visible.value.some((c) => c.is_preset && c.name.trim().toLowerCase() === wanted)) {
     return fail(MESSAGES.builtIn);
   }
+  // Migration 014 skips its case-insensitive unique index when old data
+  // clashes, so the database can't be relied on to catch "pets" beside "Pets".
+  if (visible.value.some((c) => !c.is_preset && c.user_id === userId && c.name.trim().toLowerCase() === wanted)) {
+    return fail(MESSAGES.duplicate);
+  }
 
   const added = await store.categories.add(userId, validated.fields);
   if (!added.ok) return failStore("createCategory", added.error, MESSAGES);

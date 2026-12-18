@@ -112,6 +112,7 @@ in this order:
 12. `012_income_date_bounds.sql`
 13. `013_db_hardening.sql`
 14. `014_validate_and_unique_names.sql`
+15. `015_dedupe_category_names.sql`
 
 ### Google sign-in
 
