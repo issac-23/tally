@@ -475,3 +475,7 @@ input[type="number"]::-webkit-inner-spin-button {
 /* The stretched mobile nav row is a touch surface: full 44px tabs. */
 .t-tabs--stretch .t-tab,
 .t-tabs--stretch .t-tabs-pill { height: 44px; }
+/* Touch tablets get the same full-height tabs in the sm+ nav. */
+@media (pointer: coarse) {
+  .t-tab, .t-tabs-pill { height: 44px; }
+}

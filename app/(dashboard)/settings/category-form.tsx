@@ -90,7 +90,7 @@ export function CategoryForm({ categories }: CategoryFormProps) {
               onClick={() => setColor(c)}
               aria-label={`Colour ${i + 1} of ${CATEGORY_COLORS.length}, ${c}`}
               aria-pressed={color === c}
-              className={`h-9 w-9 rounded border transition-transform hover:scale-105 ${
+              className={`touch-target h-9 w-9 rounded border transition-transform hover:scale-105 ${
                 color === c
                   ? "border-[var(--color-foreground)] ring-2 ring-[var(--color-brand-subtle)]"
                   : "border-[var(--color-border)]"
@@ -200,7 +200,7 @@ function CategoryRow({ category }: { category: CustomCategory }) {
           onBlur={() => setConfirming(false)}
           disabled={isPending}
           aria-label={confirming ? `Tap to confirm removing ${category.name}` : `Remove ${category.name} category`}
-          className={`shrink-0 rounded px-2 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
+          className={`touch-target shrink-0 rounded px-2 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
             confirming
               ? "bg-[var(--color-status-red-bg)] text-[var(--color-status-red)] hover:bg-[var(--color-status-red)] hover:text-[var(--color-background)]"
               : "text-[var(--color-foreground-muted)] hover:bg-[var(--color-status-red-bg)] hover:text-[var(--color-status-red)]"

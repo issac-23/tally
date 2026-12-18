@@ -74,7 +74,7 @@ export function IncomeSources({ sources, monthlyTotal }: IncomeSourcesProps) {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
+          className="touch-target inline-flex w-full items-center justify-center gap-2 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)]"
         >
           <Plus size={15} aria-hidden />
           Add income

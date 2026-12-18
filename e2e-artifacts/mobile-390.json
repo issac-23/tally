@@ -1,0 +1,22 @@
+{
+  "/dashboard": {
+    "overflow": 0,
+    "small": []
+  },
+  "/transactions": {
+    "overflow": 0,
+    "small": []
+  },
+  "/transactions/new": {
+    "overflow": 0,
+    "small": []
+  },
+  "/transactions/import": {
+    "overflow": 0,
+    "small": []
+  },
+  "/settings": {
+    "overflow": 0,
+    "small": []
+  }
+}

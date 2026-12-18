@@ -38,7 +38,7 @@ export function ExportTransactionsButton({
       type="button"
       onClick={handleExport}
       disabled={disabled}
-      className="inline-flex w-full items-center justify-center gap-2 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+      className="inline-flex w-full items-center justify-center gap-2 touch-target rounded border border-[var(--color-border-strong)] bg-[var(--color-surface-raised)] px-4 py-2 text-sm font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
     >
       <Download size={16} />
       Export CSV

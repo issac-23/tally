@@ -23,7 +23,7 @@ export function TopNav({ demo = false }: { demo?: boolean }) {
       <div className="page-shell">
         {/* Row 1: identity + account. On sm+ the nav joins this row. */}
         <div className="h-14 flex items-center justify-between gap-3 sm:gap-6">
-          <Link href="/dashboard" className="shrink-0">
+          <Link href="/dashboard" className="touch-target inline-flex shrink-0 items-center">
             <Logo size="md" withWordmark />
           </Link>
 
