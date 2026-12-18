@@ -93,6 +93,8 @@ export function spendingSummary(
 
   for (const t of transactions) {
     const amount = Number(t.amount);
+    // A row dated after today (entry allows the day ahead of UTC) isn't spent yet.
+    if (t.date > todayStart) continue;
     if (isOnOrAfter(t.date, todayStart)) today += amount;
     if (isOnOrAfter(t.date, weekStart)) thisWeek += amount;
     if (isOnOrAfter(t.date, monthStart)) thisMonth += amount;

@@ -19,7 +19,9 @@ export const MAX_AMOUNT_MESSAGE = `Amount must be ${MAX_AMOUNT.toLocaleString("e
  * which numeric(12, 2) can't hold, and 9_999_999_999.994 is fine once rounded.
  */
 export function roundToCents(amount: number): number {
-  return Math.round(amount * 100) / 100;
+  // 1.005 * 100 is 100.49999999999999; 15 significant digits drops that noise
+  // so a typed half-cent rounds the way the user reads it.
+  return Math.round(Number((amount * 100).toPrecision(15))) / 100;
 }
 
 /** The amount in cents, or null when that is more than MAX_AMOUNT. */

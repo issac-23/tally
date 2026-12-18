@@ -178,6 +178,7 @@ export function comparePeriods(
   for (const t of transactions) {
     // Day keys compare as text, so no date is parsed.
     const amount = Number(t.amount);
+    if (t.date > todayKey) continue; // dated ahead of the viewer's today
     if (t.date >= currentStart) {
       current += amount;
     } else if (t.date >= priorStart) {
