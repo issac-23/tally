@@ -57,6 +57,7 @@ export function createReadOnlyDemoStore(
       listAll: data.transactions.listAll,
       listSince: data.transactions.listSince,
       listRecurring: data.transactions.listRecurring,
+      listSeries: data.transactions.listSeries,
       listRecent: data.transactions.listRecent,
       get: data.transactions.get,
       add: refused,

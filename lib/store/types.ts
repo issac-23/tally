@@ -55,6 +55,9 @@ export interface TransactionRecord {
   category: CategoryRef | null;
 }
 
+/** What names a series: a stored row or the fields of one about to be. */
+export type SeriesOf = Pick<TransactionRecord, "recurrence" | "category_id" | "merchant">;
+
 /** A monthly cap on one category's spending, with the category joined on. */
 export interface BudgetRecord {
   id: string;
@@ -146,6 +149,11 @@ export interface Store {
     listSince(day: string): Promise<StoreResult<TransactionRecord[]>>;
     /** Every standing commitment, however long ago it was logged, newest first. */
     listRecurring(): Promise<StoreResult<TransactionRecord[]>>;
+    /**
+     * The rows of each series `of` names (lib/utils/recurrence.ts seriesKey),
+     * in one list ordered as listRecurring is: only those rows of it.
+     */
+    listSeries(of: SeriesOf[]): Promise<StoreResult<TransactionRecord[]>>;
     listRecent(count: number): Promise<StoreResult<TransactionRecord[]>>;
     get(userId: string, id: string): Promise<StoreResult<TransactionRecord | null>>;
     add(userId: string, fields: TransactionFields): Promise<StoreResult<void>>;

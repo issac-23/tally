@@ -125,6 +125,43 @@ describe("transactions", () => {
     });
   });
 
+  // Reading one series instead of every repeating row (#304). Ways it could go wrong:
+  // - a row of the series is missed because its merchant differs only in case
+  //   or spacing, or because it has no merchant or no category
+  // - a row of another series, a one-off, or someone else's row comes back
+  // - two series read together lose listRecurring's order, which breaks date
+  //   ties by list position
+  it("lists only the rows of the named series, in listRecurring's order", async () => {
+    const { store, data } = setup();
+    const add = (merchant: string | null, date: string, over: Record<string, unknown> = {}) =>
+      store.transactions.add(ME, expense({ merchant, date, recurrence: "monthly", ...over }));
+    await add("Netflix", "2026-01-01");
+    await add(" NETFLIX ", "2026-03-01");
+    await add("Netflix", "2026-02-01", { recurrence: "once" });
+    await add("Netflix", "2026-02-01", { recurrence: "weekly" });
+    await add("Netflix", "2026-02-01", { category_id: "mine" });
+    await add("Hulu", "2026-03-01");
+    await add(null, "2026-03-01", { category_id: null });
+    await add("", "2026-02-01", { category_id: null });
+    data.transactions.push({ ...data.transactions[0], id: "theirs", user_id: OTHER });
+
+    const of = (merchant: string | null, category_id: string | null = "preset") =>
+      ({ merchant, category_id, recurrence: "monthly" });
+    const ids = async (...series: ReturnType<typeof of>[]) => {
+      const rows = await store.transactions.listSeries(series);
+      if (!rows.ok) throw new Error("read failed");
+      return rows.value.map((t) => `${t.merchant}@${t.date}`);
+    };
+    expect(await ids(of("netflix"))).toEqual([" NETFLIX @2026-03-01", "Netflix@2026-01-01"]);
+    expect(await ids(of(null, null))).toEqual(["null@2026-03-01", "@2026-02-01"]);
+    expect(await ids(of("hulu"), of("Netflix"))).toEqual([
+      "Hulu@2026-03-01",
+      " NETFLIX @2026-03-01",
+      "Netflix@2026-01-01",
+    ]);
+    expect(await ids(of("Netflix", null), { ...of("Netflix"), recurrence: "once" })).toEqual([]);
+  });
+
   it("retag changes only category, merchant and recurrence, not date or amount", async () => {
     const { store, data } = setup();
     await store.transactions.add(ME, expense({ amount: 10, date: "2026-03-01", recurrence: "monthly", merchant: "Old" }));
@@ -143,6 +180,16 @@ describe("transactions", () => {
     data.transactions[0].ends_on = "2026-12-01";
     await store.transactions.retag(ME, [id], expense({ recurrence: "once" }));
     expect(data.transactions[0].ends_on).toBeNull();
+  });
+
+  it("retags nothing when the write fails, like the one statement it stands for", async () => {
+    const { store, data } = setup();
+    await store.transactions.add(ME, expense({ recurrence: "monthly", merchant: "Old" }));
+    await store.transactions.add(ME, expense({ recurrence: "monthly", merchant: "Old" }));
+    const failing = createMemoryStore({ viewerId: ME, data, failWrites: true });
+    const ids = data.transactions.map((t) => t.id);
+    expect((await failing.transactions.retag(ME, ids, expense({ recurrence: "monthly", merchant: "New" }))).ok).toBe(false);
+    expect(data.transactions.map((t) => t.merchant)).toEqual(["Old", "Old"]);
   });
 
   // transactions_ends_on_check: ends_on is null, or the row recurs and ends_on >= date.

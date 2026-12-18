@@ -15,7 +15,7 @@ import {
   type TransactionFields,
   type TransactionInput,
 } from "@/lib/utils/transaction-input";
-import { stored, type StoreResult, type TransactionRecord } from "@/lib/store/types";
+import { stored, type StoreError, type StoreResult, type TransactionRecord } from "@/lib/store/types";
 import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
 import { seriesHead, seriesRetag, seriesWrites, type EndsOnWrite, type SeriesChange } from "./series";
 import { fail, failStore, logStoreError, ok, PAGES, type Store, type WriteResult } from "./write";
@@ -32,6 +32,10 @@ const MESSAGES = {
 
 export const UNNAMED_SERIES_MESSAGE =
   "You already have an unnamed repeating expense like this at a different amount. Add a merchant to one of them so they're counted separately, or edit the existing one if its price changed.";
+
+// The row saved, so resubmitting would add or change it again; send them to the series instead.
+export const SERIES_NOT_UPDATED_MESSAGE =
+  "Your change was saved, but the rest of its repeating series couldn't be fully updated. Check that series in Transactions and edit it again if it looks wrong.";
 
 /** A series is keyed on merchant, so with none two expenses in a category share one. */
 function unnamedRepeating(fields: TransactionFields): boolean {
@@ -66,7 +70,7 @@ export async function createTransaction(
   }
 
   // Read before adding: add doesn't say which row it made.
-  const series = validated.fields.recurrence === "once" ? null : await store.transactions.listRecurring();
+  const series = validated.fields.recurrence === "once" ? null : await store.transactions.listSeries([validated.fields]);
   // Can't tell whether it would merge two expenses, so don't add it unchecked.
   if (series && !series.ok && unnamedRepeating(validated.fields)) {
     return failStore("createTransaction", series.error, MESSAGES);
@@ -79,15 +83,15 @@ export async function createTransaction(
   const added = await store.transactions.add(userId, validated.fields);
   if (!added.ok) return failStore("createTransaction", added.error, MESSAGES);
 
-  // Only a stopped series has a stop to carry, so only then read again.
+  // Only a stopped series has a stop to carry, so only then read again. A
+  // failed first read can't tell, so it counts as a failed carry.
   const stop = series && !series.ok
     ? series
     : was?.ends_on
       ? await applySeriesChange(store, userId, { kind: "create", was })
       : stored(undefined);
-  // The row itself saved, so don't report the create as failed over this.
-  logIfFailed("createTransaction carry stop", stop);
   logIfUnlanded("createTransaction carry stop", stop);
+  if (!stop.ok) return seriesNotUpdated("createTransaction carry stop", stop.error);
 
   return ok(PAGES.dashboard, PAGES.transactions);
 }
@@ -113,7 +117,7 @@ export async function updateTransaction(
   // Only a row joining another series can merge two expenses; a price change
   // within its own series is how a price rise is recorded.
   if (before.value && seriesKey(before.value) !== seriesKey(validated.fields) && unnamedRepeating(validated.fields)) {
-    const rows = await store.transactions.listRecurring();
+    const rows = await store.transactions.listSeries([validated.fields]);
     if (rows.ok && differsFromSeries(rows.value.filter((t) => t.id !== id), validated.fields)) {
       return fail(UNNAMED_SERIES_MESSAGE);
     }
@@ -133,19 +137,19 @@ export async function updateTransaction(
   // Nothing joins, leaves or moves within a series unless its key or date changed.
   const oneOffs = was?.recurrence === "once" && after.recurrence === "once";
   if (was && !oneOffs && (seriesKey(was) !== seriesKey(after) || was.date !== after.date)) {
-    // The row itself saved, so don't report the edit as failed over any of this.
-    const series = await store.transactions.listRecurring();
-    if (!series.ok) {
-      logIfFailed("updateTransaction carry stop", series);
-    } else {
-      const ids = seriesRetag(series.value, was, after);
-      const retagged = ids.length > 0 ? await store.transactions.retag(userId, ids, after) : stored(undefined);
-      logIfFailed("updateTransaction retag", retagged);
-      const change: SeriesChange = { kind: "edit", before: was, after, retagged: retagged.ok ? ids : [] };
-      const carried = await applyEnds(store, userId, seriesWrites(series.value, change));
-      logIfFailed("updateTransaction carry stop", carried);
-      logIfUnlanded("updateTransaction carry stop", carried);
-    }
+    // Both keys in one read: the series it left and the one it joined.
+    const series = await store.transactions.listSeries([was, after]);
+    if (!series.ok) return seriesNotUpdated("updateTransaction carry stop", series.error);
+    const ids = seriesRetag(series.value, was, after);
+    const retagged = ids.length > 0 ? await store.transactions.retag(userId, ids, after) : stored(undefined);
+    logIfFailed("updateTransaction retag", retagged);
+    // Retag is all or nothing, so a failed one still leaves the stops to place
+    // for what is stored.
+    const change: SeriesChange = { kind: "edit", before: was, after, retagged: retagged.ok ? ids : [] };
+    const carried = await applyEnds(store, userId, seriesWrites(series.value, change));
+    logIfUnlanded("updateTransaction carry stop", carried);
+    if (!carried.ok) return seriesNotUpdated("updateTransaction carry stop", carried.error);
+    if (!retagged.ok) return seriesNotUpdated("updateTransaction retag", retagged.error);
   }
 
   return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
@@ -158,18 +162,36 @@ export async function deleteTransaction(
 ): Promise<WriteResult> {
   if (!id) return fail("Missing transaction id.");
 
-  // Before removing, so a failed remove leaves the end date on an older row,
-  // where it does nothing.
+  // Can't tell whether it holds a stop, so don't remove it unchecked.
   const row = await store.transactions.get(userId, id);
+  if (!row.ok) return failStore("deleteTransaction", row.error);
+
+  // Carry the stop before removing: removing first and then failing the carry
+  // would lose the stop with the row, and nothing could put it back. A carry
+  // that fails removes nothing.
+  let undo: EndsOnWrite[] = [];
   // Only a stopped row has a stop to carry.
-  const kept = row.ok && row.value?.ends_on
-    ? await applySeriesChange(store, userId, { kind: "delete", row: row.value })
-    : row;
-  logIfFailed("deleteTransaction carry stop", kept);
-  logIfUnlanded("deleteTransaction carry stop", kept);
+  if (row.value?.ends_on) {
+    const series = await store.transactions.listSeries([row.value]);
+    if (!series.ok) return failStore("deleteTransaction carry stop", series.error);
+    const writes = seriesWrites(series.value, { kind: "delete", row: row.value });
+    const kept = await applyEnds(store, userId, writes);
+    if (!kept.ok) return failStore("deleteTransaction carry stop", kept.error);
+    logIfUnlanded("deleteTransaction carry stop", kept);
+    // Each written row's end date as it was read, last write undone first.
+    if (kept.value) {
+      undo = writes
+        .map(({ id }) => ({ id, day: series.value.find((t) => t.id === id)?.ends_on ?? null }))
+        .reverse();
+    }
+  }
 
   const removed = await store.transactions.remove(userId, id);
-  if (!removed.ok) return failStore("deleteTransaction", removed.error);
+  if (!removed.ok) {
+    // The row is still there with its own stop; put the carried one back.
+    logIfFailed("deleteTransaction undo carry", await applyEnds(store, userId, undo));
+    return failStore("deleteTransaction", removed.error);
+  }
 
   return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
 }
@@ -217,8 +239,8 @@ function applyOwnEnd(store: Store, userId: string, writes: EndsOnWrite[]) {
 }
 
 /** Read the series once, then apply what the change takes. */
-async function applySeriesChange(store: Store, userId: string, change: SeriesChange) {
-  const series = await store.transactions.listRecurring();
+async function applySeriesChange(store: Store, userId: string, change: SeriesChange & { kind: "create" }) {
+  const series = await store.transactions.listSeries([change.was]);
   if (!series.ok) return series;
   return applyEnds(store, userId, seriesWrites(series.value, change));
 }
@@ -262,6 +284,12 @@ async function applyEnds(store: Store, userId: string, writes: EndsOnWrite[]): P
     if (!written.ok || !written.value) return written;
   }
   return stored(true);
+}
+
+/** The row saved but a series step after it didn't: log why, tell the user what's left. */
+function seriesNotUpdated(action: string, error: StoreError): WriteResult {
+  logStoreError(action, error);
+  return fail(SERIES_NOT_UPDATED_MESSAGE, PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
 }
 
 function logIfFailed(action: string, result: StoreResult<unknown>) {

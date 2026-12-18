@@ -19,8 +19,6 @@ export async function runWrite<T = never>(
   // The demo gets a store that turns every write down, so a demo visitor
   // reaches the same validation and the same message as anyone else.
   const result = await write(session.store, session.user.id);
-  if (result.ok) {
-    for (const { path, type } of result.refresh) revalidatePath(path, type);
-  }
+  for (const { path, type } of result.refresh ?? []) revalidatePath(path, type);
   return result;
 }

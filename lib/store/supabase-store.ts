@@ -11,6 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { orderNewestFirst } from "@/lib/store/transaction-order";
 import type { IncomeFields } from "@/lib/utils/income";
+import { seriesKey } from "@/lib/utils/recurrence";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
@@ -89,6 +90,34 @@ const PAGE_SIZE = 1000;
 // The row cap is 10,000 per user; the extra page is slack, not a feature.
 const MAX_PAGES = 11;
 
+// Ids per retag PATCH: they all go in its URL.
+const RETAG_CHUNK = 100;
+// What retag changes, so a failed one can be put back.
+const RETAG_COLUMNS = "id, category_id, merchant, recurrence, ends_on";
+
+/**
+ * Write each row's retag columns back as `rows` read them: one PATCH per set
+ * of values, which in a series is one per spelling of the merchant.
+ */
+async function putBack(
+  rows: Record<string, unknown>[],
+  write: (ids: string[], values: Record<string, unknown>) => Promise<StoreResult<void>>
+): Promise<StoreResult<void>> {
+  const groups = new Map<string, { values: Record<string, unknown>; ids: string[] }>();
+  for (const { id, ...values } of rows) {
+    const key = JSON.stringify(values);
+    const group = groups.get(key) ?? groups.set(key, { values, ids: [] }).get(key)!;
+    group.ids.push(String(id));
+  }
+  for (const { values, ids } of groups.values()) {
+    for (let i = 0; i < ids.length; i += RETAG_CHUNK) {
+      const result = await write(ids.slice(i, i + RETAG_CHUNK), values);
+      if (!result.ok) return result;
+    }
+  }
+  return stored(undefined);
+}
+
 export function createSupabaseStore(client: SupabaseClient): Store {
   /** Run a query that returns a list of rows and narrow each. */
   async function rows<T>(
@@ -120,9 +149,15 @@ export function createSupabaseStore(client: SupabaseClient): Store {
       const result = await rows(build().range(from, from + PAGE_SIZE - 1), narrow);
       if (!result.ok) return result;
       all.push(...result.value);
-      if (result.value.length < PAGE_SIZE) break;
+      if (result.value.length < PAGE_SIZE) return stored(all);
     }
-    return stored(all);
+    // Still a full page at the limit: what was read may not be all of it, so
+    // don't pass it off as complete. Exactly MAX_PAGES full pages lands here
+    // too, which is past the row cap anyway.
+    return storeFailed({
+      kind: "failed",
+      cause: new Error(`list still had rows after ${MAX_PAGES * PAGE_SIZE}`),
+    });
   }
 
   /** Run a write and report only whether it worked. */
@@ -315,6 +350,23 @@ export function createSupabaseStore(client: SupabaseClient): Store {
           toTransaction
         );
       },
+      async listSeries(of) {
+        const repeating = of.filter((t) => t.recurrence !== "once");
+        if (repeating.length === 0) return stored([]);
+        const recurrences = [...new Set(repeating.map((t) => t.recurrence))];
+        const categories = [...new Set(repeating.map((t) => t.category_id))];
+        // Only exact columns are filtered here: seriesKey trims and lowercases
+        // the merchant, so that is matched below. An `or` for a null category
+        // would take a hand-built filter string, so with one, read every category.
+        const narrowed = categories.every((c): c is string => !!c) ? categories : null;
+        const result = await pagedRows(() => {
+          const query = client.from("transactions").select(TRANSACTION_COLUMNS).in("recurrence", recurrences);
+          return orderNewestFirst(narrowed ? query.in("category_id", narrowed) : query);
+        }, toTransaction);
+        if (!result.ok) return result;
+        const keys = new Set(repeating.map(seriesKey));
+        return stored(result.value.filter((t) => keys.has(seriesKey(t))));
+      },
       listRecent(count) {
         return rows(
           orderNewestFirst(
@@ -365,21 +417,35 @@ export function createSupabaseStore(client: SupabaseClient): Store {
         return stored(Array.isArray(data) && data.length > 0);
       },
       async retag(userId, ids, fields) {
-        // One PATCH URL carries every id, so send them in chunks.
-        for (let i = 0; i < ids.length; i += 100) {
-          const result = await done(
-            client
-              .from("transactions")
-              .update({
-                category_id: fields.category_id,
-                merchant: fields.merchant,
-                recurrence: fields.recurrence,
-                ...(fields.recurrence === "once" ? { ends_on: null } : {}),
-              })
-              .in("id", ids.slice(i, i + 100))
-              .eq("user_id", userId)
+        const write = (chunk: string[], values: Row) =>
+          done(client.from("transactions").update(values).in("id", chunk).eq("user_id", userId));
+        const values = {
+          category_id: fields.category_id,
+          merchant: fields.merchant,
+          recurrence: fields.recurrence,
+          ...(fields.recurrence === "once" ? { ends_on: null } : {}),
+        };
+        // One PATCH is one statement, so all or nothing.
+        if (ids.length <= RETAG_CHUNK) return write(ids, values);
+
+        // One PATCH URL carries every id, so more go in chunks. A chunk that
+        // fails puts the ones before it back as they were, so the series isn't
+        // left split. Each chunk is read just before it's written.
+        const retagged: Row[] = [];
+        for (let i = 0; i < ids.length; i += RETAG_CHUNK) {
+          const chunk = ids.slice(i, i + RETAG_CHUNK);
+          const was = await rows(
+            client.from("transactions").select(RETAG_COLUMNS).in("id", chunk).eq("user_id", userId),
+            (row) => row
           );
-          if (!result.ok) return result;
+          const written = was.ok ? await write(chunk, values) : was;
+          if (!written.ok) {
+            const undone = await putBack(retagged, write);
+            return undone.ok
+              ? written
+              : storeFailed({ kind: "failed", cause: { retag: written.error, putBack: undone.error } });
+          }
+          if (was.ok) retagged.push(...was.value);
         }
         return stored(undefined);
       },
