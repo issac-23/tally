@@ -5,6 +5,9 @@
  *
  * Ways it can fail, written down before the code:
  *  - the file carries a UTF-8 BOM (Excel), or CRLF line ends;
+ *  - the export has no BOM, so Excel on Windows garbles non-ASCII merchants
+ *    (#306), or has one the import then keeps as part of the first header, or
+ *    the BOM changes how a leading =, ' or - note round-trips;
  *  - a description holds commas, quotes or line breaks, so cells are quoted;
  *  - the export's formula guard (a leading ') is left on, so "=SUM(A1)" or
  *    "-note" comes back as "'=SUM(A1)", or a note that really starts with '
@@ -153,15 +156,19 @@ describe("export then import", () => {
     row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }),
     row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }),
     row({ date: "2024-03-08", amount: 15, category_id: "pets-a", recurrence: "weekly" }),
+    // Non-ASCII, the text Excel garbled without a BOM (#306).
+    row({ date: "2024-03-09", amount: 6.5, category_id: "food", merchant: "Café Müller 東京", description: "=crème brûlée" }),
   ];
 
   it("brings back every row field for field, and a second import adds nothing", async () => {
     const source = store(SOURCE_CATEGORIES, seeded());
     const original = await all(source);
-    // Excel's BOM and CRLF, as a file saved back out of a spreadsheet looks.
     const exported = transactionsToCsv(original);
+    // The export carries the BOM Excel needs (#306).
+    expect(exported.charCodeAt(0)).toBe(0xfeff);
+    expect(exported.charCodeAt(1)).not.toBe(0xfeff);
     // Every LF, the one inside the quoted note too, as Windows tools save it.
-    const file = String.fromCharCode(0xfeff) + exported.replaceAll("\n", "\r\n");
+    const file = exported.replaceAll("\n", "\r\n");
     expect(file).toContain("\r\n");
 
     const target = store(TARGET_CATEGORIES);
@@ -204,7 +211,7 @@ describe("export then import", () => {
     expect(await all(target)).toHaveLength(0);
 
     const rerun = await importTransactions(target, USER, file);
-    expect(rerun).toMatchObject({ ok: true, added: 10, duplicates: 0 });
+    expect(rerun).toMatchObject({ ok: true, added: 11, duplicates: 0 });
     expect(shape(await all(target))).toEqual(shape(original));
   });
 
