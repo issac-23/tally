@@ -25,6 +25,18 @@
  *  - the import pushes the user past the row cap;
  *  - the demo's read-only store reports success, or fails the preview.
  *
+ * Imports racing each other (#301), written down before the change:
+ *  - a second import of the same file, run after the first, adds rows again;
+ *  - another request's copy of the file lands between this import's plan and
+ *    its insert and every row goes in twice;
+ *  - the re-read before an insert mistakes this import's own earlier chunks
+ *    for another request's, so identical rows that the file really repeats
+ *    (two coffees) are dropped when they straddle a chunk boundary;
+ *  - the re-read skips rows but the summary still says they were added, or
+ *    leaves them out of both added and duplicates;
+ *  - a re-read that fails writes anyway, or says nothing about how far it got;
+ *  - every row of a chunk is skipped and an empty insert is sent.
+ *
  * The round trip also leaves its file and a report in e2e-artifacts/, so the
  * exact CSV this test proves round-trips can be opened and looked at.
  */
@@ -233,6 +245,86 @@ describe("export then import", () => {
     const merchants = (await all(target)).map((t) => `${t.merchant}/${t.recurrence}`).sort();
     expect(merchants).toEqual(["A/once", "B/once", "Gym/monthly", "Gym/once"]);
     expect(await importTransactions(target, USER, file)).toMatchObject({ ok: true, added: 0, duplicates: 4 });
+  });
+});
+
+/** A store whose `listRecurring` first runs `beforeInsert`: another request landing mid-import. */
+function racing(inner: Store, beforeInsert: () => Promise<unknown>): Store {
+  let fired = false;
+  return {
+    ...inner,
+    transactions: {
+      ...inner.transactions,
+      listRecurring: async () => {
+        if (!fired) {
+          fired = true;
+          await beforeInsert();
+        }
+        return inner.transactions.listRecurring();
+      },
+    },
+  };
+}
+
+describe("imports racing each other (#301)", () => {
+  const file = csv(
+    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+    "2024-03-08,9.00,Food,Gym,,once"
+  );
+
+  it("skips every row of the same file the second time it runs, repeated rows included", async () => {
+    const target = store(TARGET_CATEGORIES);
+    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 3, duplicates: 0, rejected: [] });
+    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("skips rows another request stored after this import's plan", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const raced = racing(target, () => importTransactions(target, USER, file));
+
+    const result = await importTransactions(raced, USER, file);
+    expect(result).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("adds only what the other request did not, and the counts add up", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const raced = racing(target, () =>
+      importTransactions(target, USER, csv("2024-03-07,3.50,Food,Blue Bottle,Coffee,once", "2024-03-08,9.00,Food,Gym,,once"))
+    );
+
+    const result = await importTransactions(raced, USER, file);
+    expect(result).toEqual({ ok: true, added: 1, duplicates: 2, rejected: [] });
+    expect(shape(await all(target)).map((t) => t.merchant)).toEqual(["Blue Bottle", "Blue Bottle", "Gym"]);
+  });
+
+  it("keeps identical rows that fall in different chunks", async () => {
+    const same = csv(...Array.from({ length: IMPORT_CHUNK_SIZE + 100 }, () => "2024-03-07,3.50,Food,Blue Bottle,Coffee,once"));
+    const target = store(TARGET_CATEGORIES);
+    const result = await importTransactions(target, USER, same);
+    expect(result).toEqual({ ok: true, added: IMPORT_CHUNK_SIZE + 100, duplicates: 0, rejected: [] });
+    expect(await all(target)).toHaveLength(IMPORT_CHUNK_SIZE + 100);
+  });
+
+  it("writes nothing when the re-read fails", async () => {
+    const target = store(TARGET_CATEGORIES);
+    let reads = 0;
+    const flaky: Store = {
+      ...target,
+      transactions: {
+        ...target.transactions,
+        // The plan reads once; the second read is the one before the insert.
+        listAll: () =>
+          ++reads === 2
+            ? Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } })
+            : target.transactions.listAll(),
+      },
+    };
+    const result = await importTransactions(flaky, USER, file);
+    expect(result).toMatchObject({ ok: false, added: 0, stoppedAt: 2, error: GENERIC_ERROR });
+    expect(await all(target)).toHaveLength(0);
   });
 });
 
