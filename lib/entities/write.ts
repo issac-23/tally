@@ -28,7 +28,8 @@ export interface Refresh {
 /** `data` is an optional payload a write hands back to its action, win or lose. */
 export type WriteResult<T = never> =
   | { ok: true; refresh: Refresh[]; data?: T }
-  | { ok: false; error: string; data?: T };
+  // `refresh` is for a failure that still changed something, so those pages must reload.
+  | { ok: false; error: string; refresh?: Refresh[]; data?: T };
 
 export const NOT_SIGNED_IN = "You're not signed in.";
 
@@ -49,8 +50,8 @@ export function ok(...refresh: Refresh[]): WriteResult {
   return { ok: true, refresh };
 }
 
-export function fail(error: string): WriteResult {
-  return { ok: false, error };
+export function fail(error: string, ...refresh: Refresh[]): WriteResult {
+  return refresh.length ? { ok: false, error, refresh } : { ok: false, error };
 }
 
 /** What an entity says when the store turns a write down for a known reason. */

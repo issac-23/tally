@@ -287,6 +287,112 @@ describe("the Supabase store", () => {
     });
   });
 
+  // Retag across more ids than one PATCH URL carries (#299). Ways it could go wrong:
+  // - a later chunk fails and the earlier chunks stay retagged, splitting the
+  //   series in two
+  // - the rows are put back with the new values, or with one row's merchant
+  //   spelling for all of them
+  // - putting them back fails too and nothing says so
+  // - a retag that fits one request pays for a read it doesn't need
+  describe("retag", () => {
+    const to = { category_id: "c2", merchant: "New", recurrence: "monthly" as const };
+    const ids = Array.from({ length: 150 }, (_, i) => `t${i}`);
+    const before = (chunk: string[]) =>
+      chunk.map((id, i) => ({ id, category_id: "c1", merchant: i % 2 ? "Old" : "old ", recurrence: "monthly", ends_on: null }));
+    const jwt = { code: "PGRST301", message: "JWT expired" };
+
+    it("sends a retag that fits one request as one PATCH, with no read", async () => {
+      const { client, calls } = answering({});
+      const result = await createSupabaseStore(client).transactions.retag("u1", ids.slice(0, 100), to);
+      expect(result.ok).toBe(true);
+      expect(calls.filter((c) => c.startsWith("update("))).toHaveLength(1);
+      expect(calls.some((c) => c.startsWith("select("))).toBe(false);
+    });
+
+    it("puts the earlier chunks back when a later one fails", async () => {
+      const { client, calls } = answering([
+        { data: before(ids.slice(0, 100)) },
+        {},
+        { data: before(ids.slice(100)) },
+        { error: jwt },
+        {},
+      ]);
+      const result = await createSupabaseStore(client).transactions.retag("u1", ids, to);
+      expect(result).toEqual({ ok: false, error: { kind: "failed", cause: jwt } });
+      const updates = calls.filter((c) => c.startsWith("update("));
+      expect(updates).toHaveLength(4);
+      // Put back as each row was, one PATCH per spelling.
+      expect(updates.slice(2)).toEqual([
+        'update({"category_id":"c1","merchant":"old ","recurrence":"monthly","ends_on":null})',
+        'update({"category_id":"c1","merchant":"Old","recurrence":"monthly","ends_on":null})',
+      ]);
+      const restored = calls.filter((c) => c.startsWith('in("id"')).slice(-2);
+      expect(restored.map((c) => JSON.parse(c.slice('in("id", '.length, -1)).length)).toEqual([50, 50]);
+    });
+
+    it("says so when the chunks couldn't be put back", async () => {
+      const { client } = answering([
+        { data: before(ids.slice(0, 100)) },
+        {},
+        { error: jwt },
+        { error: { code: "08006", message: "connection lost" } },
+      ]);
+      const result = await createSupabaseStore(client).transactions.retag("u1", ids, to);
+      expect(result.ok).toBe(false);
+      expect(JSON.stringify(result)).toContain("connection lost");
+      expect(JSON.stringify(result)).toContain("JWT expired");
+    });
+  });
+
+  // Reading one series (#304). Ways it could go wrong, on top of the memory
+  // store's (memory-store.test.ts):
+  // - the merchant is matched in the query, which can't trim or ignore case
+  //   the way seriesKey does, so a row of the series is missed
+  // - a row with no category is filtered out by an `in` on category_id
+  // - a one-off-only request reads every row, or reads at all
+  describe("listSeries", () => {
+    const row = (merchant: string | null, category_id: string | null, recurrence = "monthly") => ({
+      id: `${merchant}-${category_id}-${recurrence}`,
+      amount: 1,
+      merchant,
+      date: "2026-05-15",
+      recurrence,
+      category_id,
+    });
+
+    it("filters on recurrence and category, and matches the merchant as seriesKey does", async () => {
+      const { client, calls } = answering({
+        data: [row(" NETFLIX ", "c1"), row("Hulu", "c1"), row("Netflix", "c2"), row("Netflix", "c1", "weekly")],
+      });
+      const result = await createSupabaseStore(client).transactions.listSeries([
+        { merchant: "netflix", category_id: "c1", recurrence: "monthly" },
+      ]);
+      expect(result.ok && result.value.map((t) => t.id)).toEqual([" NETFLIX -c1-monthly"]);
+      expect(calls).toContain('in("recurrence", ["monthly"])');
+      expect(calls).toContain('in("category_id", ["c1"])');
+      expect(calls.some((c) => !c.startsWith("select(") && c.includes("merchant"))).toBe(false);
+    });
+
+    it("doesn't filter on category when a series has none", async () => {
+      const { client, calls } = answering({ data: [row(null, null), row(null, "c1")] });
+      const result = await createSupabaseStore(client).transactions.listSeries([
+        { merchant: "", category_id: null, recurrence: "monthly" },
+        { merchant: "x", category_id: "c1", recurrence: "monthly" },
+      ]);
+      expect(result.ok && result.value.map((t) => t.id)).toEqual(["null-null-monthly"]);
+      expect(calls.some((c) => !c.startsWith("select(") && c.includes("category_id"))).toBe(false);
+    });
+
+    it("reads nothing for a one-off", async () => {
+      const { client, calls } = answering({ data: [row("a", "c1", "once")] });
+      const result = await createSupabaseStore(client).transactions.listSeries([
+        { merchant: "a", category_id: "c1", recurrence: "once" },
+      ]);
+      expect(result).toEqual({ ok: true, value: [] });
+      expect(calls).toEqual([]);
+    });
+  });
+
   describe("paging", () => {
     /** A server holding `total` rows that never returns more than `cap` per request. */
     function capped(total: number, cap: number) {
@@ -326,6 +432,24 @@ describe("the Supabase store", () => {
       const result = await createSupabaseStore(client).transactions.listRecurring();
       expect(result.ok && result.value).toHaveLength(3);
       expect(requests).toHaveLength(1);
+    });
+
+    // Hitting the page limit (#302). Ways it could go wrong:
+    // - the last allowed page comes back full and the rows read so far are
+    //   returned as if they were all of them
+    // - a list that ends on a short page (any real user, under the 10,000 cap)
+    //   is refused
+    it("refuses a list that still had a full page when it hit the page limit", async () => {
+      const { client, requests } = capped(11_000, 1000);
+      const result = await createSupabaseStore(client).transactions.listAll();
+      expect(result.ok).toBe(false);
+      expect(requests).toHaveLength(11);
+    });
+
+    it("returns every row of the largest list a user can have", async () => {
+      const { client } = capped(10_999, 1000);
+      const result = await createSupabaseStore(client).transactions.listAll();
+      expect(result.ok && result.value).toHaveLength(10_999);
     });
 
     it("returns the error if a later page fails", async () => {

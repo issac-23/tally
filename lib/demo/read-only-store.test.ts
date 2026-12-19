@@ -108,6 +108,7 @@ describe("createReadOnlyDemoStore", () => {
       "transactions.listAll",
       "transactions.listSince",
       "transactions.listRecurring",
+      "transactions.listSeries",
       "transactions.listRecent",
       "transactions.get",
     ]);

@@ -5,6 +5,7 @@ import {
   createTransaction,
   deleteTransaction,
   resumeRecurring,
+  SERIES_NOT_UPDATED_MESSAGE,
   stopRecurring,
   UNNAMED_SERIES_MESSAGE,
   updateTransaction,
@@ -671,7 +672,7 @@ describe("a series read that fails when adding a repeating expense", () => {
   it("refuses an unnamed one, since it can't be checked against the series", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { store, data } = seed();
-    const broken = withTransactions(store, { listRecurring: async () => readFails });
+    const broken = withTransactions(store, { listSeries: async () => readFails });
     expect(await createTransaction(broken, USER, add(null))).toEqual({ ok: false, error: GENERIC_ERROR });
     expect(data.transactions).toHaveLength(3);
     spy.mockRestore();
@@ -680,8 +681,12 @@ describe("a series read that fails when adding a repeating expense", () => {
   it("still adds a named one or a one-off", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { store, data } = seed();
-    const broken = withTransactions(store, { listRecurring: async () => readFails });
-    expect((await createTransaction(broken, USER, add("Netflix"))).ok).toBe(true);
+    const broken = withTransactions(store, { listSeries: async () => readFails });
+    // Added, but a stop it should have taken over can't be checked (#299).
+    expect(await createTransaction(broken, USER, add("Netflix"))).toMatchObject({
+      ok: false,
+      error: SERIES_NOT_UPDATED_MESSAGE,
+    });
     expect((await createTransaction(broken, USER, add(null, "once"))).ok).toBe(true);
     expect(data.transactions).toHaveLength(5);
     spy.mockRestore();
@@ -719,5 +724,108 @@ describe("a carry that matches no row", () => {
     expect(result.ok).toBe(true);
     expect(logged(spy)).toBe(true);
     spy.mockRestore();
+  });
+});
+
+// A series step that fails after the row saved (#299). Ways each could go wrong:
+// - the row saves, the retag or the stop's carry fails, and the user is told
+//   it all worked
+// - a failed step stops the steps after it, so the stop is left on a row that
+//   no longer stands for the series
+// - the message invites a resubmit, which adds a second row on create
+// - on delete, the stop moves to the older row, the remove fails, and the stop
+//   stays moved; or the remove goes ahead after the carry failed and the stop
+//   is lost with the row
+// - a failed read of the row still lets the delete go ahead unchecked
+describe("a series step that fails", () => {
+  const fails = { ok: false, error: { kind: "failed", cause: new Error("write") } } as const;
+  const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {});
+  async function stoppedSeed() {
+    const seeded = seed();
+    await stopRecurring(seeded.store, USER, "t3", "2026-11-27");
+    return seeded;
+  }
+  const endsOn = (data: MemoryData) => data.transactions.map((t) => t.ends_on ?? null);
+
+  it("says a new row saved when its stop couldn't be carried onto it", async () => {
+    const spy = quiet();
+    const { store, data } = await stoppedSeed();
+    const broken = withTransactions(store, { setEndsOn: async () => fails });
+    const result = await createTransaction(broken, USER, { ...fields("Netflix"), date: "2026-11-15" });
+    expect(result).toMatchObject({ ok: false, error: SERIES_NOT_UPDATED_MESSAGE, refresh: expect.arrayContaining([{ path: "/dashboard" }, { path: "/transactions" }]) });
+    expect(data.transactions).toHaveLength(4);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("says an edit saved when the older rows couldn't follow it", async () => {
+    const spy = quiet();
+    const { store, data } = seed();
+    const broken = withTransactions(store, { retag: async () => fails });
+    const result = await updateTransaction(broken, USER, "t3", fields("Disney"));
+    expect(result).toMatchObject({ ok: false, error: SERIES_NOT_UPDATED_MESSAGE, refresh: expect.arrayContaining([{ path: "/dashboard" }, { path: "/transactions" }]) });
+    expect(data.transactions.map((t) => t.merchant)).toEqual(["Netflix", "Netflix", "Disney"]);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("still places the stop when the older rows couldn't follow", async () => {
+    const spy = quiet();
+    const { store, data } = seed();
+    data.transactions.push({ ...data.transactions[0], id: "d1", merchant: "Disney", date: "2026-10-15", ends_on: "2026-11-27" });
+    const broken = withTransactions(store, { retag: async () => fails });
+    const result = await updateTransaction(broken, USER, "t3", fields("Disney"));
+    expect(result).toMatchObject({ ok: false, error: SERIES_NOT_UPDATED_MESSAGE, refresh: expect.arrayContaining([{ path: "/dashboard" }, { path: "/transactions" }]) });
+    // t3 joins the stopped Disney series as its newest row, so the stop moves onto it.
+    expect(endsOn(data)).toEqual([null, null, "2026-11-27", null]);
+    spy.mockRestore();
+  });
+
+  it("says an edit saved when its stop couldn't be carried", async () => {
+    const spy = quiet();
+    const { store, data } = await stoppedSeed();
+    const broken = withTransactions(store, { setEndsOn: async () => fails });
+    const result = await updateTransaction(broken, USER, "t3", { ...fields("Netflix"), recurrence: "once" });
+    expect(result).toMatchObject({ ok: false, error: SERIES_NOT_UPDATED_MESSAGE, refresh: expect.arrayContaining([{ path: "/dashboard" }, { path: "/transactions" }]) });
+    expect(data.transactions[2].recurrence).toBe("once");
+    spy.mockRestore();
+  });
+
+  it("says an edit saved when the series couldn't be read after it", async () => {
+    const spy = quiet();
+    const { store } = seed();
+    const broken = withTransactions(store, { listSeries: async () => fails });
+    const result = await updateTransaction(broken, USER, "t3", fields("Disney"));
+    expect(result).toMatchObject({ ok: false, error: SERIES_NOT_UPDATED_MESSAGE, refresh: expect.arrayContaining([{ path: "/dashboard" }, { path: "/transactions" }]) });
+    spy.mockRestore();
+  });
+
+  it("puts the stop back when the delete fails after carrying it", async () => {
+    const spy = quiet();
+    const { store, data } = await stoppedSeed();
+    const broken = withTransactions(store, { remove: async () => fails });
+    const result = await deleteTransaction(broken, USER, "t3");
+    expect(result).toEqual({ ok: false, error: GENERIC_ERROR });
+    expect(data.transactions).toHaveLength(3);
+    expect(endsOn(data)).toEqual([null, null, "2026-11-27"]);
+    spy.mockRestore();
+  });
+
+  it("doesn't delete when the stop couldn't be carried, or the row couldn't be read", async () => {
+    const spy = quiet();
+    for (const over of [{ setEndsOn: async () => fails }, { get: async () => fails }]) {
+      const { store, data } = await stoppedSeed();
+      const result = await deleteTransaction(withTransactions(store, over), USER, "t3");
+      expect(result).toEqual({ ok: false, error: GENERIC_ERROR });
+      expect(data.transactions).toHaveLength(3);
+      expect(endsOn(data)).toEqual([null, null, "2026-11-27"]);
+    }
+    spy.mockRestore();
+  });
+
+  it("deletes a stopped row and carries its stop when every step works", async () => {
+    const { store, data } = await stoppedSeed();
+    expect((await deleteTransaction(store, USER, "t3")).ok).toBe(true);
+    expect(endsOn(data)).toEqual([null, "2026-11-27"]);
   });
 });

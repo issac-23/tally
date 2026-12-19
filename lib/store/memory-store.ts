@@ -39,7 +39,7 @@ import {
   roundToCents,
   textLength,
 } from "@/lib/utils/limits";
-import { isRecurrence } from "@/lib/utils/recurrence";
+import { isRecurrence, seriesKey } from "@/lib/utils/recurrence";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
   stored,
@@ -514,6 +514,16 @@ export function createMemoryStore(options: MemoryOptions): Store {
             .sort(newestFirst)
             .map(transactionRecord)
         ),
+
+      listSeries: (of) =>
+        read(() => {
+          const keys = new Set(of.map(seriesKey));
+          return mine(data.transactions)
+            .filter((t) => t.recurrence !== "once")
+            .sort(newestFirst)
+            .map(transactionRecord)
+            .filter((t) => keys.has(seriesKey(t)));
+        }),
 
       listRecent: (count) =>
         read(() =>
