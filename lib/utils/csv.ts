@@ -9,6 +9,10 @@ export const CSV_HEADERS = [
   "recurrence",
 ];
 
+// Excel on Windows reads a file with no BOM as ANSI and garbles non-ASCII
+// merchant names. The importer strips this mark.
+const BOM = "\uFEFF";
+
 export function transactionsToCsv(transactions: TransactionRowData[]): string {
   const rows = transactions.map((t) => [
     t.date,
@@ -19,7 +23,7 @@ export function transactionsToCsv(transactions: TransactionRowData[]): string {
     t.recurrence ?? "once",
   ]);
 
-  return [CSV_HEADERS, ...rows].map(toCsvRow).join("\n");
+  return BOM + [CSV_HEADERS, ...rows].map(toCsvRow).join("\n");
 }
 
 // Excel and Sheets run a cell that starts with one of these as a formula.

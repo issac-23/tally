@@ -5,6 +5,9 @@
  *
  * Ways it can fail, written down before the code:
  *  - the file carries a UTF-8 BOM (Excel), or CRLF line ends;
+ *  - the export has no BOM, so Excel on Windows garbles non-ASCII merchants
+ *    (#306), or has one the import then keeps as part of the first header, or
+ *    the BOM changes how a leading =, ' or - note round-trips;
  *  - a description holds commas, quotes or line breaks, so cells are quoted;
  *  - the export's formula guard (a leading ') is left on, so "=SUM(A1)" or
  *    "-note" comes back as "'=SUM(A1)", or a note that really starts with '
@@ -21,6 +24,18 @@
  *    running the file again duplicates what already went in;
  *  - the import pushes the user past the row cap;
  *  - the demo's read-only store reports success, or fails the preview.
+ *
+ * Imports racing each other (#301), written down before the change:
+ *  - a second import of the same file, run after the first, adds rows again;
+ *  - another request's copy of the file lands between this import's plan and
+ *    its insert and every row goes in twice;
+ *  - the re-read before an insert mistakes this import's own earlier chunks
+ *    for another request's, so identical rows that the file really repeats
+ *    (two coffees) are dropped when they straddle a chunk boundary;
+ *  - the re-read skips rows but the summary still says they were added, or
+ *    leaves them out of both added and duplicates;
+ *  - a re-read that fails writes anyway, or says nothing about how far it got;
+ *  - every row of a chunk is skipped and an empty insert is sent.
  *
  * The round trip also leaves its file and a report in e2e-artifacts/, so the
  * exact CSV this test proves round-trips can be opened and looked at.
@@ -153,15 +168,19 @@ describe("export then import", () => {
     row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }),
     row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }),
     row({ date: "2024-03-08", amount: 15, category_id: "pets-a", recurrence: "weekly" }),
+    // Non-ASCII, the text Excel garbled without a BOM (#306).
+    row({ date: "2024-03-09", amount: 6.5, category_id: "food", merchant: "Café Müller 東京", description: "=crème brûlée" }),
   ];
 
   it("brings back every row field for field, and a second import adds nothing", async () => {
     const source = store(SOURCE_CATEGORIES, seeded());
     const original = await all(source);
-    // Excel's BOM and CRLF, as a file saved back out of a spreadsheet looks.
     const exported = transactionsToCsv(original);
+    // The export carries the BOM Excel needs (#306).
+    expect(exported.charCodeAt(0)).toBe(0xfeff);
+    expect(exported.charCodeAt(1)).not.toBe(0xfeff);
     // Every LF, the one inside the quoted note too, as Windows tools save it.
-    const file = String.fromCharCode(0xfeff) + exported.replaceAll("\n", "\r\n");
+    const file = exported.replaceAll("\n", "\r\n");
     expect(file).toContain("\r\n");
 
     const target = store(TARGET_CATEGORIES);
@@ -204,7 +223,7 @@ describe("export then import", () => {
     expect(await all(target)).toHaveLength(0);
 
     const rerun = await importTransactions(target, USER, file);
-    expect(rerun).toMatchObject({ ok: true, added: 10, duplicates: 0 });
+    expect(rerun).toMatchObject({ ok: true, added: 11, duplicates: 0 });
     expect(shape(await all(target))).toEqual(shape(original));
   });
 
@@ -226,6 +245,86 @@ describe("export then import", () => {
     const merchants = (await all(target)).map((t) => `${t.merchant}/${t.recurrence}`).sort();
     expect(merchants).toEqual(["A/once", "B/once", "Gym/monthly", "Gym/once"]);
     expect(await importTransactions(target, USER, file)).toMatchObject({ ok: true, added: 0, duplicates: 4 });
+  });
+});
+
+/** A store whose `listRecurring` first runs `beforeInsert`: another request landing mid-import. */
+function racing(inner: Store, beforeInsert: () => Promise<unknown>): Store {
+  let fired = false;
+  return {
+    ...inner,
+    transactions: {
+      ...inner.transactions,
+      listRecurring: async () => {
+        if (!fired) {
+          fired = true;
+          await beforeInsert();
+        }
+        return inner.transactions.listRecurring();
+      },
+    },
+  };
+}
+
+describe("imports racing each other (#301)", () => {
+  const file = csv(
+    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+    "2024-03-08,9.00,Food,Gym,,once"
+  );
+
+  it("skips every row of the same file the second time it runs, repeated rows included", async () => {
+    const target = store(TARGET_CATEGORIES);
+    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 3, duplicates: 0, rejected: [] });
+    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("skips rows another request stored after this import's plan", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const raced = racing(target, () => importTransactions(target, USER, file));
+
+    const result = await importTransactions(raced, USER, file);
+    expect(result).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("adds only what the other request did not, and the counts add up", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const raced = racing(target, () =>
+      importTransactions(target, USER, csv("2024-03-07,3.50,Food,Blue Bottle,Coffee,once", "2024-03-08,9.00,Food,Gym,,once"))
+    );
+
+    const result = await importTransactions(raced, USER, file);
+    expect(result).toEqual({ ok: true, added: 1, duplicates: 2, rejected: [] });
+    expect(shape(await all(target)).map((t) => t.merchant)).toEqual(["Blue Bottle", "Blue Bottle", "Gym"]);
+  });
+
+  it("keeps identical rows that fall in different chunks", async () => {
+    const same = csv(...Array.from({ length: IMPORT_CHUNK_SIZE + 100 }, () => "2024-03-07,3.50,Food,Blue Bottle,Coffee,once"));
+    const target = store(TARGET_CATEGORIES);
+    const result = await importTransactions(target, USER, same);
+    expect(result).toEqual({ ok: true, added: IMPORT_CHUNK_SIZE + 100, duplicates: 0, rejected: [] });
+    expect(await all(target)).toHaveLength(IMPORT_CHUNK_SIZE + 100);
+  });
+
+  it("writes nothing when the re-read fails", async () => {
+    const target = store(TARGET_CATEGORIES);
+    let reads = 0;
+    const flaky: Store = {
+      ...target,
+      transactions: {
+        ...target.transactions,
+        // The plan reads once; the second read is the one before the insert.
+        listAll: () =>
+          ++reads === 2
+            ? Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } })
+            : target.transactions.listAll(),
+      },
+    };
+    const result = await importTransactions(flaky, USER, file);
+    expect(result).toMatchObject({ ok: false, added: 0, stoppedAt: 2, error: GENERIC_ERROR });
+    expect(await all(target)).toHaveLength(0);
   });
 });
 

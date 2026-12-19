@@ -12,7 +12,10 @@
  * a stopped series, the stop moves onto the series' newest row, once per
  * series. When a write fails the import stops there and says how far it got,
  * rather than hiding a half-finished import. Running the same file again
- * finishes the job: rows that made it in are skipped as duplicates.
+ * finishes the job: rows that made it in are skipped as duplicates. The store
+ * is re-read just before each insert so a copy of the file another request
+ * stored meanwhile is skipped too; without a database lock a request landing
+ * between that read and the insert still gets through (#301).
  */
 
 import type { StoreError, TransactionRecord } from "@/lib/store/types";
@@ -91,6 +94,15 @@ function readFailed(action: string, error: StoreError): { ok: false; error: stri
   return { ok: false, error: result.ok ? GENERIC_ERROR : result.error };
 }
 
+function keyCounts(rows: Parameters<typeof sameExpenseKey>[0][]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const t of rows) {
+    const key = sameExpenseKey(t);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
 async function plan(store: Store, text: string) {
   const categories = await store.categories.listVisible();
   if (!categories.ok) return readFailed("transactionImport categories", categories.error);
@@ -103,11 +115,8 @@ async function plan(store: Store, text: string) {
 
   // A multiset: two identical rows in one export are both real, so a file
   // row is only a duplicate while a stored row with its key is unclaimed.
-  const unclaimed = new Map<string, number>();
-  for (const t of existing.value) {
-    const key = sameExpenseKey(t);
-    unclaimed.set(key, (unclaimed.get(key) ?? 0) + 1);
-  }
+  const stored = keyCounts(existing.value);
+  const unclaimed = new Map(stored);
 
   const today = latestDayOnEarth();
   const rejected = [...file.rejected];
@@ -136,7 +145,7 @@ async function plan(store: Store, text: string) {
       error: `${rowLimitMessage(MAX_TRANSACTIONS, "expenses")} This file would add ${toAdd.length} to the ${existing.value.length} you have.`,
     };
   }
-  return { ok: true as const, toAdd, duplicates, rejected };
+  return { ok: true as const, toAdd, duplicates, rejected, stored };
 }
 
 /** What importing `text` would do. Writes nothing. */
@@ -165,7 +174,8 @@ export async function importTransactions(
   if (!planned.ok) {
     return { ok: false, added: 0, duplicates: 0, rejected: [], error: planned.error };
   }
-  const { toAdd, duplicates, rejected } = planned;
+  const { toAdd, rejected, stored } = planned;
+  let duplicates = planned.duplicates;
 
   let added = 0;
   let carryFailed = false;
@@ -208,8 +218,32 @@ export async function importTransactions(
     if (t.ends_on && seriesHead(series, t)?.id === t.id) stops.set(seriesKey(t), t);
   }
 
+  // What this import has itself inserted, by key, so the re-read below can
+  // tell its own rows from another request's.
+  const ours = new Map<string, number>();
   for (let i = 0; i < toAdd.length; i += IMPORT_CHUNK_SIZE) {
-    const chunk = toAdd.slice(i, i + IMPORT_CHUNK_SIZE);
+    // Read again right before the insert: a copy of this file imported by
+    // another request since the plan was made shows up as stored rows beyond
+    // what the plan saw plus what this import has itself added. Those rows
+    // are skipped. This narrows the race, it can't close it: a request that
+    // inserts between this read and the addMany below still doubles its rows.
+    const now = await store.transactions.listAll();
+    if (!now.ok) {
+      return stop(toAdd[i].line, readFailed("importTransactions recheck", now.error).error);
+    }
+    const current = keyCounts(now.value);
+    const excess = (key: string) => (current.get(key) ?? 0) - (stored.get(key) ?? 0) - (ours.get(key) ?? 0);
+    const skipped = new Map<string, number>();
+    const chunk = toAdd.slice(i, i + IMPORT_CHUNK_SIZE).filter((r) => {
+      const key = sameExpenseKey(r);
+      const taken = skipped.get(key) ?? 0;
+      if (excess(key) - taken <= 0) return true;
+      skipped.set(key, taken + 1);
+      duplicates++;
+      return false;
+    });
+    if (chunk.length === 0) continue;
+    for (const r of chunk) ours.set(sameExpenseKey(r), (ours.get(sameExpenseKey(r)) ?? 0) + 1);
     const result = await store.transactions.addMany(userId, chunk.map(fieldsOf));
     if (!result.ok) {
       const failed = failStore("importTransactions", result.error, {

@@ -36,6 +36,7 @@ export function ImportTransactionsButton() {
   const [view, setView] = useState<View>({ kind: "closed" });
   const fileRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const importingRef = useRef(false);
 
   // A native modal gives the focus trap and Escape for free.
   useEffect(() => {
@@ -72,10 +73,15 @@ export function ImportTransactionsButton() {
   }
 
   async function handleConfirm() {
-    if (view.kind !== "preview") return;
+    // The ref flips synchronously; `view` only updates on the next render, so
+    // a fast double click would otherwise send the file twice.
+    if (view.kind !== "preview" || importingRef.current) return;
+    importingRef.current = true;
     const { text, preview } = view;
     setView({ kind: "preview", text, preview, importing: true });
     try {
+      // "done" drops the preview, so the same file can't be sent again
+      // without choosing it again.
       setView({ kind: "done", result: await importAction(text) });
     } catch {
       // The request may have died after some rows were saved.
@@ -84,6 +90,8 @@ export function ImportTransactionsButton() {
         message:
           "The import didn't finish and some rows may already be saved. Reload the page, then import the same file again: rows already added are skipped.",
       });
+    } finally {
+      importingRef.current = false;
     }
   }
 

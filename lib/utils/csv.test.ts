@@ -22,7 +22,7 @@ function tx(overrides: Partial<TransactionRowData> = {}): TransactionRowData {
 describe("transactionsToCsv", () => {
   it("exports transaction fields in stable column order", () => {
     expect(transactionsToCsv([tx()])).toBe(
-      [
+      "\uFEFF" + [
         "date,amount,category,merchant,description,recurrence",
         "2026-05-24,12.50,Food,Tatte Bakery,Coffee,once",
       ].join("\n")
@@ -65,7 +65,7 @@ describe("transactionsToCsv", () => {
         tx({ merchant: null, description: null, category: null }),
       ])
     ).toBe(
-      [
+      "\uFEFF" + [
         "date,amount,category,merchant,description,recurrence",
         "2026-05-24,12.50,,,,once",
       ].join("\n")
