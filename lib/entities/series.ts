@@ -105,7 +105,7 @@ export function seriesWrites(rows: TransactionRecord[], change: SeriesChange): E
             }
           : t
       );
-      return redate(stored, change.before, after);
+      return [...strand(rows, change.before, after, moved), ...redate(stored, change.before, after)];
     }
   }
 }
@@ -135,6 +135,25 @@ function leave(rows: TransactionRecord[], row: TransactionRecord): EndsOnWrite[]
   // An end date left on an older row isn't the series' stop.
   if (!standsFor(row, others)) return [];
   return carryEnd(end, recurringSeries(others)[0]);
+}
+
+/**
+ * A stopped head moved to a new key but the retag didn't land, so the older
+ * rows stay under the old key as a series of their own. The edited row keeps
+ * its stop (it was stopped); the older series gets the same stop on its newest
+ * row too, or it would count in the runway again. Both halves are the series
+ * the user stopped, so nothing is moved, only copied.
+ */
+function strand(
+  rows: TransactionRecord[],
+  before: TransactionRecord,
+  after: TransactionFields,
+  moved: Set<string>
+): EndsOnWrite[] {
+  const end = before.ends_on;
+  if (!end) return [];
+  const left = seriesRetag(rows, before, after).filter((id) => !moved.has(id));
+  return carryEnd(end, recurringSeries(rows.filter((t) => left.includes(t.id)))[0]);
 }
 
 function redate(
