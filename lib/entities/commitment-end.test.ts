@@ -682,11 +682,9 @@ describe("a series read that fails when adding a repeating expense", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { store, data } = seed();
     const broken = withTransactions(store, { listSeries: async () => readFails });
-    // Added, but a stop it should have taken over can't be checked (#299).
-    expect(await createTransaction(broken, USER, add("Netflix"))).toMatchObject({
-      ok: false,
-      error: SERIES_NOT_UPDATED_MESSAGE,
-    });
+    // Added; a failed read can't say whether a stop needs carrying, and an error
+    // here would invite a second click that adds the row twice (#299).
+    expect((await createTransaction(broken, USER, add("Netflix"))).ok).toBe(true);
     expect((await createTransaction(broken, USER, add(null, "once"))).ok).toBe(true);
     expect(data.transactions).toHaveLength(5);
     spy.mockRestore();

@@ -84,12 +84,13 @@ export async function createTransaction(
   if (!added.ok) return failStore("createTransaction", added.error, MESSAGES);
 
   // Only a stopped series has a stop to carry, so only then read again. A
-  // failed first read can't tell, so it counts as a failed carry.
-  const stop = series && !series.ok
-    ? series
-    : was?.ends_on
-      ? await applySeriesChange(store, userId, { kind: "create", was })
-      : stored(undefined);
+  // failed first read can't tell; the row saved and a named one is no merge
+  // risk, so log it and report the add, since an error here invites a second
+  // click that adds the row twice.
+  if (series && !series.ok) logIfFailed("createTransaction series read", series);
+  const stop = was?.ends_on
+    ? await applySeriesChange(store, userId, { kind: "create", was })
+    : stored(undefined);
   logIfUnlanded("createTransaction carry stop", stop);
   if (!stop.ok) return seriesNotUpdated("createTransaction carry stop", stop.error);
 
@@ -168,7 +169,8 @@ export async function deleteTransaction(
 
   // Carry the stop before removing: removing first and then failing the carry
   // would lose the stop with the row, and nothing could put it back. A carry
-  // that fails removes nothing.
+  // that fails removes nothing; one that lands on no row is only logged, as
+  // everywhere else.
   let undo: EndsOnWrite[] = [];
   // Only a stopped row has a stop to carry.
   if (row.value?.ends_on) {
