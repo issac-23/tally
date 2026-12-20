@@ -12,14 +12,15 @@
  * a stopped series, the stop moves onto the series' newest row, once per
  * series. When a write fails the import stops there and says how far it got,
  * rather than hiding a half-finished import. Running the same file again
- * finishes the job: rows that made it in are skipped as duplicates. The store
- * is re-read just before each insert so a copy of the file another request
- * stored meanwhile is skipped too; without a database lock a request landing
- * between that read and the insert still gets through (#301).
+ * finishes the job: rows that made it in are skipped as duplicates. Each chunk
+ * goes in through addMissing, which checks and inserts as one locked step per
+ * user, so a copy of the file another request stores meanwhile is skipped and
+ * two imports never both insert the same rows (#301).
  */
 
 import type { StoreError, TransactionRecord } from "@/lib/store/types";
 import { latestDayOnEarth } from "@/lib/utils/calendar";
+import { sameExpenseKey } from "@/lib/utils/expense-key";
 import { seriesKey } from "@/lib/utils/recurrence";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
 import {
@@ -67,25 +68,6 @@ export interface ImportResult {
   /** The rows saved but a stopped series' stop may not have moved onto its new row. */
   carryFailed?: boolean;
   error?: string;
-}
-
-/** What makes two expenses the same one; merchant is matched as seriesKey matches it. */
-function sameExpenseKey(t: {
-  date: string;
-  amount: number;
-  category_id: string | null;
-  description: string | null;
-  merchant: string | null;
-  recurrence: string | null;
-}): string {
-  return JSON.stringify([
-    t.date,
-    t.amount.toFixed(2),
-    t.category_id,
-    t.description ?? "",
-    (t.merchant ?? "").trim().toLowerCase(),
-    t.recurrence ?? "once",
-  ]);
 }
 
 /** A failed read as a message; failStore logs what the user shouldn't see. */
@@ -218,40 +200,31 @@ export async function importTransactions(
     if (t.ends_on && seriesHead(series, t)?.id === t.id) stops.set(seriesKey(t), t);
   }
 
-  // What this import has itself inserted, by key, so the re-read below can
-  // tell its own rows from another request's.
-  const ours = new Map<string, number>();
+  // The count of rows with its key the user must hold once each row is in:
+  // what was stored at the plan, plus the row's place among the file's new rows
+  // of that key. A row is only inserted while the user holds fewer than that,
+  // so whoever else stored it first (even mid-import) is counted, not doubled.
+  const placed = new Map<string, number>();
+  const targets = toAdd.map((r) => {
+    const key = sameExpenseKey(r);
+    const n = (placed.get(key) ?? 0) + 1;
+    placed.set(key, n);
+    return (stored.get(key) ?? 0) + n;
+  });
   for (let i = 0; i < toAdd.length; i += IMPORT_CHUNK_SIZE) {
-    // Read again right before the insert: a copy of this file imported by
-    // another request since the plan was made shows up as stored rows beyond
-    // what the plan saw plus what this import has itself added. Those rows
-    // are skipped. This narrows the race, it can't close it: a request that
-    // inserts between this read and the addMany below still doubles its rows.
-    const now = await store.transactions.listAll();
-    if (!now.ok) {
-      return stop(toAdd[i].line, readFailed("importTransactions recheck", now.error).error);
-    }
-    const current = keyCounts(now.value);
-    const excess = (key: string) => (current.get(key) ?? 0) - (stored.get(key) ?? 0) - (ours.get(key) ?? 0);
-    const skipped = new Map<string, number>();
-    const chunk = toAdd.slice(i, i + IMPORT_CHUNK_SIZE).filter((r) => {
-      const key = sameExpenseKey(r);
-      const taken = skipped.get(key) ?? 0;
-      if (excess(key) - taken <= 0) return true;
-      skipped.set(key, taken + 1);
-      duplicates++;
-      return false;
-    });
-    if (chunk.length === 0) continue;
-    for (const r of chunk) ours.set(sameExpenseKey(r), (ours.get(sameExpenseKey(r)) ?? 0) + 1);
-    const result = await store.transactions.addMany(userId, chunk.map(fieldsOf));
+    const chunk = toAdd.slice(i, i + IMPORT_CHUNK_SIZE);
+    const result = await store.transactions.addMissing(
+      userId,
+      chunk.map((r, n) => ({ fields: fieldsOf(r), target: targets[i + n] }))
+    );
     if (!result.ok) {
       const failed = failStore("importTransactions", result.error, {
         rowLimit: rowLimitMessage(MAX_TRANSACTIONS, "expenses"),
       });
       return stop(chunk[0].line, failed.ok ? GENERIC_ERROR : failed.error);
     }
-    added += chunk.length;
+    duplicates += result.value.skipped;
+    added += result.value.added;
 
     // Carry after every chunk, so an import cut short leaves no series looking
     // resumed: a re-run skips these rows as duplicates and wouldn't carry it.

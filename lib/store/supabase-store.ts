@@ -394,6 +394,19 @@ export function createSupabaseStore(client: SupabaseClient): Store {
           client.from("transactions").insert(rows.map((fields) => ({ user_id: userId, ...fields })))
         );
       },
+      async addMissing(userId, rows) {
+        // One call to a function that locks the user, counts, and inserts (migration 016).
+        const { data, error } = await client.rpc("import_transactions_chunk", {
+          p_user_id: userId,
+          p_rows: rows.map(({ fields, target }) => ({ ...fields, target })),
+        });
+        if (error) return failure(error);
+        const counts = (Array.isArray(data) ? data[0] : data) as { added?: unknown; skipped?: unknown } | null;
+        if (typeof counts?.added !== "number" || typeof counts.skipped !== "number") {
+          return failure(new Error("import_transactions_chunk returned no counts"));
+        }
+        return stored({ added: counts.added, skipped: counts.skipped });
+      },
       async update(userId, id, fields: TransactionFields, clearEnd) {
         // Without .select() a wrong id would report success against zero rows.
         const { data, error } = await client

@@ -29,13 +29,11 @@
  *  - a second import of the same file, run after the first, adds rows again;
  *  - another request's copy of the file lands between this import's plan and
  *    its insert and every row goes in twice;
- *  - the re-read before an insert mistakes this import's own earlier chunks
- *    for another request's, so identical rows that the file really repeats
- *    (two coffees) are dropped when they straddle a chunk boundary;
- *  - the re-read skips rows but the summary still says they were added, or
- *    leaves them out of both added and duplicates;
- *  - a re-read that fails writes anyway, or says nothing about how far it got;
- *  - every row of a chunk is skipped and an empty insert is sent.
+ *  - the check mistakes this import's own earlier chunks for another
+ *    request's, so identical rows that the file really repeats (two coffees)
+ *    are dropped when they straddle a chunk boundary;
+ *  - rows are skipped at the write but the summary still says they were added,
+ *    or leaves them out of both added and duplicates.
  *
  * The round trip also leaves its file and a report in e2e-artifacts/, so the
  * exact CSV this test proves round-trips can be opened and looked at.
@@ -214,7 +212,7 @@ describe("export then import", () => {
       ...target,
       transactions: {
         ...target.transactions,
-        addMany: () => Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } }),
+        addMissing: () => Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } }),
       },
     };
 
@@ -307,29 +305,108 @@ describe("imports racing each other (#301)", () => {
     expect(result).toEqual({ ok: true, added: IMPORT_CHUNK_SIZE + 100, duplicates: 0, rejected: [] });
     expect(await all(target)).toHaveLength(IMPORT_CHUNK_SIZE + 100);
   });
+});
 
-  it("writes nothing when the re-read fails", async () => {
+/** A store whose insert first runs `beforeInsert`: another request landing right at the write. */
+function racingAtInsert(inner: Store, beforeInsert: () => Promise<unknown>): Store {
+  let fired = false;
+  const tx = inner.transactions as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  const wrap = (name: string) => async (...args: unknown[]) => {
+    if (!fired) {
+      fired = true;
+      await beforeInsert();
+    }
+    return tx[name](...args);
+  };
+  const hooked = Object.fromEntries(["addMany", "addMissing"].filter((n) => n in tx).map((n) => [n, wrap(n)]));
+  return { ...inner, transactions: { ...inner.transactions, ...hooked } };
+}
+
+/**
+ * The window #301 left open, written down before the change. The re-read
+ * before each insert only narrows it; the check and the write have to be one
+ * step on the store's side (a locked Postgres function; one synchronous step
+ * in memory). Ways it can still fail:
+ *  - another request's copy lands after the re-read and before the insert and
+ *    every row goes in twice;
+ *  - two imports truly run at once (Promise.all) and the table holds both;
+ *  - the same, across a chunk boundary, where the second import's later chunks
+ *    must not mistake the first one's rows for its own;
+ *  - the store skips by a key that ignores the user, so another user's identical
+ *    row makes this user's import drop a row;
+ *  - the store skips by a key that is looser than the plan's (case, spaces,
+ *    a null merchant against ""), so a row is dropped that the plan would add;
+ *  - added + duplicates stops adding up to the planned total once rows are
+ *    skipped at the write;
+ *  - the skipped rows are still checked (a bad category on a row that is not
+ *    inserted fails the chunk), or the inserted rows are not (the cap, the
+ *    category) so the chunk half-writes;
+ *  - a failed write reports skipped rows as added.
+ */
+describe("imports racing at the write (#301)", () => {
+  const file = csv(
+    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+    "2024-03-08,9.00,Food,Gym,,once"
+  );
+
+  it("skips rows another request stored between the re-read and the insert", async () => {
     const target = store(TARGET_CATEGORIES);
-    let reads = 0;
-    const flaky: Store = {
-      ...target,
-      transactions: {
-        ...target.transactions,
-        // The plan reads once; the second read is the one before the insert.
-        listAll: () =>
-          ++reads === 2
-            ? Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } })
-            : target.transactions.listAll(),
-      },
-    };
-    const result = await importTransactions(flaky, USER, file);
-    expect(result).toMatchObject({ ok: false, added: 0, stoppedAt: 2, error: GENERIC_ERROR });
-    expect(await all(target)).toHaveLength(0);
+    const raced = racingAtInsert(target, () => importTransactions(target, USER, file));
+    expect(await importTransactions(raced, USER, file)).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("holds each row once when two imports run at the same time", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const [a, b] = await Promise.all([importTransactions(target, USER, file), importTransactions(target, USER, file)]);
+    expect(await all(target)).toHaveLength(3);
+    expect(a.ok && b.ok).toBe(true);
+    expect(a.added + b.added).toBe(3);
+    expect(a.added + a.duplicates).toBe(3);
+    expect(b.added + b.duplicates).toBe(3);
+  });
+
+  it("holds identical rows once per copy in the file when two big imports run at the same time", async () => {
+    const same = csv(...Array.from({ length: IMPORT_CHUNK_SIZE + 100 }, () => "2024-03-07,3.50,Food,Blue Bottle,Coffee,once"));
+    const target = store(TARGET_CATEGORIES);
+    const [a, b] = await Promise.all([importTransactions(target, USER, same), importTransactions(target, USER, same)]);
+    expect(await all(target)).toHaveLength(IMPORT_CHUNK_SIZE + 100);
+    expect(a.added + b.added).toBe(IMPORT_CHUNK_SIZE + 100);
+    expect(a.added + a.duplicates).toBe(IMPORT_CHUNK_SIZE + 100);
+    expect(b.added + b.duplicates).toBe(IMPORT_CHUNK_SIZE + 100);
+  });
+
+  it("adds only the rows the other request left, counting the rest as duplicates", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const other = () =>
+      importTransactions(target, USER, csv("2024-03-07,3.50,Food,Blue Bottle,Coffee,once", "2024-03-08,9.00,Food,Gym,,once"));
+    const result = await importTransactions(racingAtInsert(target, other), USER, file);
+    expect(result).toEqual({ ok: true, added: 1, duplicates: 2, rejected: [] });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("does not let another user's identical row count against this user", async () => {
+    const theirs = { ...row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }), user_id: "someone-else" };
+    const target = store(TARGET_CATEGORIES, [theirs]);
+    const raced = racingAtInsert(target, async () => {});
+    expect(await importTransactions(raced, USER, file)).toEqual({ ok: true, added: 3, duplicates: 0, rejected: [] });
+    expect(await all(target)).toHaveLength(3);
+  });
+
+  it("counts a merchant that differs only in case or spaces as the same row, as the plan does", async () => {
+    const target = store(TARGET_CATEGORIES);
+    const first = csv("2024-03-07,3.50,Food, Blue Bottle ,Coffee,once");
+    const again = csv("2024-03-07,3.50,Food,blue bottle,Coffee,once");
+    await importTransactions(target, USER, first);
+    const raced = racingAtInsert(target, () => importTransactions(target, USER, again));
+    expect(await importTransactions(raced, USER, again)).toMatchObject({ ok: true, added: 0, duplicates: 1 });
+    expect(await all(target)).toHaveLength(1);
   });
 });
 
 /** The store, with every call to it counted by name, and faults on demand. */
-function counted(inner: Store, fault: { addMany?: (call: number) => boolean } = {}) {
+function counted(inner: Store, fault: { addMissing?: (call: number) => boolean } = {}) {
   const calls: Record<string, number> = {};
   const wrapped = Object.fromEntries(
     Object.entries(inner).map(([group, methods]) => [
@@ -340,7 +417,7 @@ function counted(inner: Store, fault: { addMany?: (call: number) => boolean } = 
           (...args: unknown[]) => {
             const key = `${group}.${name}`;
             calls[key] = (calls[key] ?? 0) + 1;
-            if (key === "transactions.addMany" && fault.addMany?.(calls[key])) {
+            if (key === "transactions.addMissing" && fault.addMissing?.(calls[key])) {
               return Promise.resolve({ ok: false, error: { kind: "failed", cause: "connection reset" } });
             }
             return run(...args);
@@ -374,7 +451,7 @@ describe("a large import", () => {
 
     const result = await importTransactions(spied, USER, big());
     expect(result).toEqual({ ok: true, added: MAX_IMPORT_ROWS, duplicates: 0, rejected: [] });
-    expect(calls["transactions.addMany"]).toBe(4);
+    expect(calls["transactions.addMissing"]).toBe(4);
     expect(calls["transactions.add"]).toBeUndefined();
     expect(total()).toBeLessThanOrEqual(20);
     expect(await all(target)).toHaveLength(MAX_IMPORT_ROWS);
@@ -383,7 +460,7 @@ describe("a large import", () => {
   it("stops at a failed chunk with what was saved, and re-runs add only the rest", async () => {
     const target = store(TARGET_CATEGORIES);
     const file = big();
-    const { store: flaky } = counted(target, { addMany: (call) => call === 3 });
+    const { store: flaky } = counted(target, { addMissing: (call) => call === 3 });
 
     const partial = await importTransactions(flaky, USER, file);
     // The third chunk starts at the 1001st row: line 1002, after the header.
@@ -448,7 +525,7 @@ describe("a large import", () => {
       rejected: [],
     });
     // The series row is batched with the rows either side of it (issue #204).
-    expect(calls["transactions.addMany"]).toBe(1);
+    expect(calls["transactions.addMissing"]).toBe(1);
     expect(calls["transactions.add"]).toBeUndefined();
 
     // The same rows through createTransaction one by one, as the import used to.
@@ -491,7 +568,7 @@ describe("a large import", () => {
       duplicates: 0,
       rejected: [],
     });
-    expect(calls["transactions.addMany"]).toBe(4);
+    expect(calls["transactions.addMissing"]).toBe(4);
     expect(calls["transactions.add"]).toBeUndefined();
     expect(total()).toBeLessThanOrEqual(30);
 
@@ -549,7 +626,7 @@ describe("a large import", () => {
     const file = csv(
       ...Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => `2024-03-01,${(i + 1).toFixed(2)},Housing,Gym,,monthly`)
     );
-    const { store: counting } = counted(target, { addMany: (call) => call === 2 });
+    const { store: counting } = counted(target, { addMissing: (call) => call === 2 });
     let writes = 0;
     const flaky: Store = {
       ...counting,
@@ -573,7 +650,7 @@ describe("a large import", () => {
     const file = csv(
       ...Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => `2024-03-01,${(i + 1).toFixed(2)},Housing,Gym,,monthly`)
     );
-    const { store: flaky } = counted(target, { addMany: (call) => call === 2 });
+    const { store: flaky } = counted(target, { addMissing: (call) => call === 2 });
 
     const partial = await importTransactions(flaky, USER, file);
     expect(partial).toMatchObject({ ok: false, added: IMPORT_CHUNK_SIZE, stoppedAt: IMPORT_CHUNK_SIZE + 2 });

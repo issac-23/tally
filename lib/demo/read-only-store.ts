@@ -62,6 +62,7 @@ export function createReadOnlyDemoStore(
       get: data.transactions.get,
       add: refused,
       addMany: refused,
+      addMissing: refused,
       update: refused,
       remove: refused,
       setEndsOn: refused,

@@ -300,6 +300,94 @@ describe("transactions", () => {
     });
   });
 
+  // addMissing is the import's locked check-and-insert (#301). Ways it can go
+  // wrong: it counts another user's rows or ignores the user's own; it keys
+  // looser or stricter than the plan (merchant case and spaces, null against
+  // ""); a skipped row is still checked, or an inserted one is not; the counts
+  // don't add up to the rows given; a refused chunk leaves part of it saved.
+  describe("addMissing", () => {
+    const row = (fields = {}, target = 1) => ({ fields: expense(fields), target });
+    const count = async (store: ReturnType<typeof setup>["store"]) => {
+      const all = await store.transactions.listAll();
+      return all.ok ? all.value.length : -1;
+    };
+
+    it("inserts while the user holds fewer than the target, and counts what it skipped", async () => {
+      const { store } = setup();
+      // The file has two identical rows: targets 1 and 2 on an empty table.
+      expect(await store.transactions.addMissing(ME, [row({}, 1), row({}, 2)])).toEqual({
+        ok: true,
+        value: { added: 2, skipped: 0 },
+      });
+      // The same chunk again: both are held already.
+      expect(await store.transactions.addMissing(ME, [row({}, 1), row({}, 2)])).toEqual({
+        ok: true,
+        value: { added: 0, skipped: 2 },
+      });
+      // A third copy beyond what was held goes in.
+      expect(await store.transactions.addMissing(ME, [row({}, 3)])).toEqual({
+        ok: true,
+        value: { added: 1, skipped: 0 },
+      });
+      expect(await count(store)).toBe(3);
+    });
+
+    it("does not count another user's identical row", async () => {
+      const { store, data } = setup();
+      data.transactions.push({ ...expense(), id: "theirs", user_id: OTHER, created_at: "2026-01-01" });
+      expect(await store.transactions.addMissing(ME, [row()])).toEqual({ ok: true, value: { added: 1, skipped: 0 } });
+    });
+
+    it("keys the merchant by trim and case, and a null one as empty, as the plan does", async () => {
+      const { store } = setup();
+      await store.transactions.addMissing(ME, [row({ merchant: " Blue Bottle " })]);
+      expect(await store.transactions.addMissing(ME, [row({ merchant: "blue bottle" })])).toEqual({
+        ok: true,
+        value: { added: 0, skipped: 1 },
+      });
+      await store.transactions.addMissing(ME, [row({ merchant: null, description: null }, 1)]);
+      expect(await store.transactions.addMissing(ME, [row({ merchant: "", description: null }, 1)])).toEqual({
+        ok: true,
+        value: { added: 0, skipped: 1 },
+      });
+    });
+
+    it("does not check a row it skips, and saves none of the chunk when one it inserts is turned down", async () => {
+      const { store, data } = setup();
+      await store.transactions.addMissing(ME, [row()]);
+      // The held row is skipped, so its category is never looked at.
+      expect(await store.transactions.addMissing(ME, [row({}, 1)])).toMatchObject({ ok: true });
+      const before = data.transactions.length;
+      const bad = await store.transactions.addMissing(ME, [row({ merchant: "new" }), row({ category_id: "theirs" })]);
+      expect(!bad.ok && bad.error.kind).toBe("category-unavailable");
+      expect(data.transactions).toHaveLength(before);
+    });
+
+    it("counts each inserted row against the cap, and the skipped ones not at all", async () => {
+      const { store, data } = setup();
+      const template = { ...expense(), id: "", user_id: ME, category_id: null, created_at: "2026-01-01" };
+      for (let i = 0; i < MAX_TRANSACTIONS - 1; i++) data.transactions.push({ ...template, id: `t${i}`, merchant: `m${i}` });
+      const held = row({ merchant: "m0", category_id: null }, 1);
+      expect(await store.transactions.addMissing(ME, [held, row({ merchant: "x" }), row({ merchant: "y" })])).toEqual({
+        ok: false,
+        error: { kind: "row-limit" },
+      });
+      expect(await store.transactions.addMissing(ME, [held, row({ merchant: "x" })])).toEqual({
+        ok: true,
+        value: { added: 1, skipped: 1 },
+      });
+    });
+
+    it("saves nothing on a fault or for another user", async () => {
+      const broken = setup({ failWrites: true });
+      expect((await broken.store.transactions.addMissing(ME, [row()])).ok).toBe(false);
+      expect(broken.data.transactions).toHaveLength(0);
+      const { store, data } = setup();
+      expect((await store.transactions.addMissing(OTHER, [row()])).ok).toBe(false);
+      expect(data.transactions).toHaveLength(0);
+    });
+  });
+
   it("reports an update to a missing row as not found, and a delete of one as fine", async () => {
     const { store } = setup();
     expect(await store.transactions.update(ME, "nope", expense())).toEqual({ ok: true, value: false });
