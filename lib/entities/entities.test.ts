@@ -217,6 +217,29 @@ describe("category writes", () => {
     });
   });
 
+  /*
+   * Ways the own-name check (#307) can fail, written before the fix:
+   *  - migration 014 skips the case-insensitive index when old data clashes,
+   *    so the database lets "pets" in beside "Pets"; the app must refuse it
+   *    itself. (The memory store enforces the index, so this store doesn't.)
+   *  - the check matches case only exactly, or ignores surrounding padding.
+   *  - it compares against presets only (the old behaviour) or against other
+   *    users' rows.
+   *  - it rejects a name that is distinct, or fires on the first category.
+   *  - it uses a different message than the store's unique-violation one.
+   */
+  it("refuses a name equal ignoring case to the user's own category even when the store would let it in", async () => {
+    const own = { id: "c1", user_id: USER_ID, is_preset: false, name: "Pets", icon: "x", color: "#111111" };
+    const add = vi.fn(async () => ({ ok: true as const, value: own }));
+    const store = { categories: { listVisible: async () => ({ ok: true, value: [own] }), add } } as unknown as Store;
+    const taken = { ok: false, error: "You already have a category with that name." };
+    expect(await createCategory(store, USER_ID, "pets", "#112233")).toEqual(taken);
+    expect(await createCategory(store, USER_ID, " PETS ", "#112233")).toEqual(taken);
+    expect(add).not.toHaveBeenCalled();
+    expect((await createCategory(store, USER_ID, "Plants", "#112233")).ok).toBe(true);
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects a name a built-in category already uses, ignoring case and padding", async () => {
     const store = fixture("empty");
     const taken = { ok: false, error: "That name is already used by a built-in category." };

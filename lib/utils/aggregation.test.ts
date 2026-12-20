@@ -182,6 +182,25 @@ describe("comparePeriods", () => {
     });
   });
 
+  /*
+   * Failure modes for future rows (#305): a row dated after the viewer's today
+   * is counted as current because the window has no upper bound; the bound is
+   * off by one (today dropped); the bound uses the server's day, not the
+   * viewer's.
+   */
+  it("leaves a row dated tomorrow out of both windows", () => {
+    const evening = new Date("2026-03-10T02:00:00Z"); // the 9th in New York
+    const txs = [
+      { ...tx(0, 10), date: "2026-03-09" },
+      { ...tx(0, 999), date: "2026-03-10" },
+    ];
+    expect(comparePeriods(txs, evening, "America/New_York")).toEqual({
+      current: 10,
+      prior: 0,
+      deltaPercent: null,
+    });
+  });
+
   it("counts transactions 30 to 60 days back as prior", () => {
     const txs = [
       { ...tx(0, 200), date: dateNDaysFrom(now, -45) },

@@ -2,8 +2,8 @@
 
 A personal finance tracker that shows how long your savings will last
 at your current spending rate. Sign in with Google, log expenses, and
-see your runway projected forward 12 months with a dotted line marking
-when you'd hit zero.
+see your runway projected forward with a dotted line marking when you'd hit
+zero (1Y by default, 6M and 2Y on the chart).
 
 **[Open the live demo](https://tally-issac.vercel.app/demo)**, one click, no
 sign-in: it drops you straight into a read-only sample account. (The
@@ -44,7 +44,7 @@ app-layer filtering.
 
 - Color-coded runway indicator (healthy / watch / tight / critical)
   showing how long current savings will last at the current burn rate
-- 12-month savings projection line chart with a red depletion marker
+- Savings projection line chart (6M, 1Y or 2Y) with a red depletion marker
   if you'd hit zero within the window
 - Vs-prior-30-days spending delta with red-up / green-down semantics
 
@@ -112,6 +112,7 @@ in this order:
 12. `012_income_date_bounds.sql`
 13. `013_db_hardening.sql`
 14. `014_validate_and_unique_names.sql`
+15. `015_dedupe_category_names.sql`
 
 ### Google sign-in
 

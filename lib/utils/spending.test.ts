@@ -240,3 +240,43 @@ describe("spendingSummary in the viewer's zone", () => {
     ).toBe(0);
   });
 });
+
+/*
+ * Ways the today/week/month windows can fail on a future row (#305):
+ *  - a row dated tomorrow (entry allows up to today + 14h UTC) lands in Today,
+ *    the week and the month because the windows have no upper bound.
+ *  - the bound is off by one: a row dated today is dropped, or tomorrow kept.
+ *  - the bound uses the server's day, not the viewer's: in New York at 9pm the
+ *    9th, a row for the 10th (UTC's today) is the future, and one for the 9th
+ *    is today.
+ *  - the fix leaks into the 30-day average / burn rate, which the issue does
+ *    not name and which are tested above as before.
+ */
+describe("spendingSummary ignores rows dated after today", () => {
+  const lateEvening = new Date("2026-03-10T02:00:00Z"); // 9pm on the 9th in New York
+
+  it("leaves tomorrow out of every window, keeps today in", () => {
+    const rows = [
+      { amount: 5, date: "2026-03-09" },
+      { amount: 100, date: "2026-03-10" },
+    ];
+    expect(spendingSummary(rows, lateEvening, "America/New_York")).toEqual({
+      today: 5,
+      this_week: 5,
+      this_month: 5,
+    });
+  });
+
+  it("reads the same rows as today and tomorrow in UTC", () => {
+    const rows = [
+      { amount: 5, date: "2026-03-09" },
+      { amount: 100, date: "2026-03-10" },
+      { amount: 1000, date: "2026-03-11" },
+    ];
+    expect(spendingSummary(rows, lateEvening, "UTC")).toEqual({
+      today: 100,
+      this_week: 105,
+      this_month: 105,
+    });
+  });
+});
