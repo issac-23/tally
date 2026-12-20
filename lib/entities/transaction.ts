@@ -148,7 +148,7 @@ export async function updateTransaction(
     logIfFailed("updateTransaction retag", retagged);
     // Retag is all or nothing, so a failed one still leaves the stops to place
     // for what is stored.
-    const change: SeriesChange = { kind: "edit", before: was, after, retagged: retagged.ok ? ids : [] };
+    const change: SeriesChange = { kind: "edit", before: was, after, retagged: retagged.ok ? ids : [], stop: before.value?.ends_on };
     const carried = await applyEnds(store, userId, seriesWrites(series.value, change));
     logIfUnlanded("updateTransaction carry stop", carried);
     if (!carried.ok) return seriesNotUpdated("updateTransaction carry stop", carried.error);

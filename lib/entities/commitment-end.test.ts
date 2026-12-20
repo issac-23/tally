@@ -892,8 +892,8 @@ describe("a series read that fails when editing into a repeating series", () => 
 //   their own, have none, so they count in the runway again
 // - the stop lands on the oldest or first-listed older row, not the newest
 // - the stop is copied when the retag landed, or when the series had no stop
-// - a head edited past its stop day (which resumes it) still gets a stop
-//   written onto the older rows
+// - a head edited past its stop day (which resumes it) leaves the older rows
+//   unstopped, so they count beside it: two Netflix-sized charges, not one
 // - the edited row loses its own stop, so it counts on its own
 // - the copy fails and the user is told it all worked
 // - the older head dated after the stop day takes a stop that would be a no-op
@@ -934,12 +934,13 @@ describe("a stopped series head whose retag fails", () => {
     spy.mockRestore();
   });
 
-  it("writes no stop on the older rows when the edit resumes the series", async () => {
+  it("stops the older rows when the edit resumes the series, so only one charge counts", async () => {
     const spy = quiet();
     const { store, data } = await stoppedSeed();
     const broken = withTransactions(store, { retag: async () => fails });
     await updateTransaction(broken, USER, "t3", { ...fields("Disney"), date: "2026-12-01" });
-    expect(endsOn(data)).toEqual([null, null, null]);
+    expect(endsOn(data)).toEqual([null, "2026-11-27", null]);
+    expect(await monthly(store, "2026-12-01")).toBe(15);
     spy.mockRestore();
   });
 
