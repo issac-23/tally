@@ -177,6 +177,26 @@ describe("the Supabase store", () => {
     expect((await createSupabaseStore(odd.client).transactions.addMissing("u1", rows)).ok).toBe(false);
   });
 
+  it("says to apply migration 016 when the import function is missing (#301)", async () => {
+    const rows = [
+      {
+        fields: { amount: 1, category_id: "c1", description: null, merchant: "A", date: "2026-05-15", recurrence: "once" as const },
+        target: 1,
+      },
+    ];
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const code of ["42883", "PGRST202"]) {
+      const missing = answering({ error: { code, message: "Could not find the function public.import_transactions_chunk" } });
+      expect((await createSupabaseStore(missing.client).transactions.addMissing("u1", rows)).ok).toBe(false);
+    }
+    expect(spy.mock.calls.filter(([m]) => String(m).includes("apply migration 016"))).toHaveLength(2);
+    // Any other failure is not blamed on the migration.
+    const other = answering({ error: { code: "XX000", message: "boom" } });
+    await createSupabaseStore(other.client).transactions.addMissing("u1", rows);
+    expect(spy.mock.calls.filter(([m]) => String(m).includes("apply migration 016"))).toHaveLength(2);
+    spy.mockRestore();
+  });
+
   it("scopes a delete to the user and, for categories, to custom ones", async () => {
     const { client, calls } = answering({});
     await createSupabaseStore(client).categories.remove("u1", "c1");

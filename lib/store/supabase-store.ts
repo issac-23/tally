@@ -72,6 +72,11 @@ function isMissingTable(error: DbError): boolean {
   return error.code === "42P01" || error.code === "PGRST205";
 }
 
+/** The function isn't there: Postgres says 42883, PostgREST says PGRST202 (its schema cache has no such function). */
+function isMissingFunction(error: DbError): boolean {
+  return error.code === "42883" || error.code === "PGRST202";
+}
+
 /**
  * A column isn't there: Postgres says 42703 (a select naming it), PostgREST
  * says PGRST204 when an insert names a column its schema cache doesn't have.
@@ -400,7 +405,11 @@ export function createSupabaseStore(client: SupabaseClient): Store {
           p_user_id: userId,
           p_rows: rows.map(({ fields, target }) => ({ ...fields, target })),
         });
-        if (error) return failure(error);
+        if (error) {
+          // Imports have no other write path, so a database without 016 fails every one of them.
+          if (isMissingFunction(error)) console.error("addMissing: apply migration 016 (import_transactions_chunk) before importing", error);
+          return failure(error);
+        }
         const counts = (Array.isArray(data) ? data[0] : data) as { added?: unknown; skipped?: unknown } | null;
         if (typeof counts?.added !== "number" || typeof counts.skipped !== "number") {
           return failure(new Error("import_transactions_chunk returned no counts"));
