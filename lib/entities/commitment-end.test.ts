@@ -79,6 +79,33 @@ describe("stopping a recurring expense", () => {
     expect(result).toEqual({ ok: false, error: "That isn't a repeating expense any more." });
   });
 
+  // Two tabs: A is the newest row when the page loads, then B is logged, then Stop on A.
+  describe("from a row a newer entry has replaced", () => {
+    async function withNewerRow() {
+      const s = seed();
+      const logged = await createTransaction(s.store, USER, { ...fields("Netflix"), date: "2026-11-15" });
+      expect(logged.ok).toBe(true);
+      return s;
+    }
+
+    it("refuses to stop, and writes nothing", async () => {
+      const { store, data } = await withNewerRow();
+      const result = await stopRecurring(store, USER, "t3", "2026-11-27");
+      expect(result).toEqual({ ok: false, error: "A newer entry stands for this now." });
+      expect(data.transactions.every((t) => !t.ends_on)).toBe(true);
+      expect(await monthly(store, "2026-11-27")).toBe(15);
+    });
+
+    it("refuses to resume, and writes nothing", async () => {
+      const { store, data } = await withNewerRow();
+      const head = data.transactions.find((t) => t.date === "2026-11-15")!;
+      expect((await stopRecurring(store, USER, head.id, "2026-11-27")).ok).toBe(true);
+      const result = await resumeRecurring(store, USER, "t3");
+      expect(result).toEqual({ ok: false, error: "A newer entry stands for this now." });
+      expect(await monthly(store, "2026-11-27")).toBe(0);
+    });
+  });
+
   it("won't end a series before its last row", async () => {
     const { store } = seed();
     const result = await stopRecurring(store, USER, "t3", "2026-10-01");

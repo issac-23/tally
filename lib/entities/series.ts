@@ -44,7 +44,7 @@ export function seriesHead<T extends TransactionRecord>(rows: T[], of: Keyed): T
 }
 
 /** Whether `row` stands for its series among `rows`, winning any date tie. */
-function standsFor(row: TransactionRecord, rows: TransactionRecord[]): boolean {
+export function standsFor(row: TransactionRecord, rows: TransactionRecord[]): boolean {
   return seriesHead([row, ...rows.filter((t) => t.id !== row.id)], row)?.id === row.id;
 }
 

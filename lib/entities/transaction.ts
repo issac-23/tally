@@ -17,7 +17,7 @@ import {
 } from "@/lib/utils/transaction-input";
 import { stored, type StoreError, type StoreResult, type TransactionRecord } from "@/lib/store/types";
 import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
-import { seriesHead, seriesRetag, seriesWrites, type EndsOnWrite, type SeriesChange } from "./series";
+import { seriesHead, seriesRetag, seriesWrites, standsFor, type EndsOnWrite, type SeriesChange } from "./series";
 import { fail, failStore, logStoreError, ok, PAGES, type Store, type WriteResult } from "./write";
 
 // The form defaults to the browser's today, which can be a day ahead of the
@@ -212,6 +212,9 @@ export async function stopRecurring(
 
   const row = await store.transactions.get(userId, id);
   if (!row.ok) return failStore("stopRecurring", row.error, MESSAGES);
+  const newer = await newerEntryStands(store, row.value);
+  if (!newer.ok) return failStore("stopRecurring", newer.error, MESSAGES);
+  if (newer.value) return fail(NEWER_ENTRY_MESSAGE);
   const stopped = await applyOwnEnd(store, userId, seriesWrites([], { kind: "stop", row: row.value, day: today }));
   if (!stopped.ok) return failStore("stopRecurring", stopped.error, MESSAGES);
   if (!stopped.value) return fail("That isn't a repeating expense any more.");
@@ -228,11 +231,24 @@ export async function resumeRecurring(
 
   const row = await store.transactions.get(userId, id);
   if (!row.ok) return failStore("resumeRecurring", row.error, MESSAGES);
+  const newer = await newerEntryStands(store, row.value);
+  if (!newer.ok) return failStore("resumeRecurring", newer.error, MESSAGES);
+  if (newer.value) return fail(NEWER_ENTRY_MESSAGE);
   const resumed = await applyOwnEnd(store, userId, seriesWrites([], { kind: "resume", row: row.value }));
   if (!resumed.ok) return failStore("resumeRecurring", resumed.error, MESSAGES);
   if (!resumed.value) return fail("That isn't a repeating expense any more.");
 
   return ok(PAGES.dashboard, PAGES.transactions, PAGES.editTransaction);
+}
+
+/** The end date only counts on a series' newest row, so a stale row can't take one. */
+const NEWER_ENTRY_MESSAGE = "A newer entry stands for this now.";
+
+async function newerEntryStands(store: Store, row: TransactionRecord | null) {
+  if (!row || row.recurrence === "once") return stored(false);
+  const series = await store.transactions.listSeries([row]);
+  if (!series.ok) return series;
+  return stored(!standsFor(row, series.value));
 }
 
 /** No writes means there was no repeating expense to stop or resume. */
