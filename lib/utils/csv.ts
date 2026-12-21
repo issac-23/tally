@@ -7,7 +7,11 @@ export const CSV_HEADERS = [
   "merchant",
   "description",
   "recurrence",
+  "ends_on",
 ];
+
+// Exports from before ends_on existed have these six; the importer still takes them.
+export const LEGACY_CSV_HEADERS = CSV_HEADERS.slice(0, 6);
 
 // Excel on Windows reads a file with no BOM as ANSI and garbles non-ASCII
 // merchant names. The importer strips this mark.
@@ -21,6 +25,7 @@ export function transactionsToCsv(transactions: TransactionRowData[]): string {
     neutralizeFormula(t.merchant ?? ""),
     neutralizeFormula(t.description ?? ""),
     t.recurrence ?? "once",
+    t.ends_on ?? "",
   ]);
 
   return BOM + [CSV_HEADERS, ...rows].map(toCsvRow).join("\n");

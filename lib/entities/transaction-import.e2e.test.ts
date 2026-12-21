@@ -103,6 +103,7 @@ function row(fields: {
   merchant?: string | null;
   description?: string | null;
   recurrence?: string;
+  ends_on?: string | null;
 }) {
   seq++;
   return {
@@ -200,6 +201,58 @@ describe("export then import", () => {
       path.join(ARTIFACTS, "import-roundtrip.json"),
       JSON.stringify({ exportedRows: original.length, firstImport: first, secondImport: again }, null, 2) + "\n"
     );
+  });
+
+  // Issue #327: a cancelled commitment must not come back live.
+  describe("a stopped series", () => {
+    const netflix = (extra: Partial<Parameters<typeof row>[0]> = {}) =>
+      row({ date: "2024-03-10", amount: 15.49, category_id: "food", merchant: "Netflix", recurrence: "monthly", ...extra });
+    const older = () =>
+      row({ date: "2024-02-10", amount: 15.49, category_id: "food", merchant: "Netflix", recurrence: "monthly" });
+    const stopped = () => [older(), netflix({ ends_on: "2024-04-01" })];
+    const endsOfSeries = async (s: Store) => {
+      const rows = await all(s);
+      return Object.fromEntries(rows.map((t) => [t.date, t.ends_on]));
+    };
+
+    it("stays stopped after export then import into a fresh account", async () => {
+      const original = await all(store(SOURCE_CATEGORIES, stopped()));
+      const file = transactionsToCsv(original).replaceAll("\n", "\r\n");
+      const target = store(TARGET_CATEGORIES);
+
+      expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 2, duplicates: 0, rejected: [] });
+      expect(await endsOfSeries(target)).toEqual({ "2024-02-10": null, "2024-03-10": "2024-04-01" });
+    });
+
+    it("still takes a six-column file from before ends_on, with the series live", async () => {
+      const file = csv("2024-02-10,15.49,Food,Netflix,,monthly", "2024-03-10,15.49,Food,Netflix,,monthly");
+      const target = store(TARGET_CATEGORIES);
+      expect(await importTransactions(target, USER, file)).toMatchObject({ ok: true, added: 2, rejected: [] });
+      expect(await endsOfSeries(target)).toEqual({ "2024-02-10": null, "2024-03-10": null });
+    });
+
+    it("treats a blank end date as live and turns down a bad or backwards one", async () => {
+      const header = HEADER + ",ends_on";
+      const file = [
+        header,
+        "2024-03-10,15.49,Food,Netflix,,monthly,",
+        "2024-03-11,9,Food,Hulu,,monthly,not-a-date",
+        "2024-03-12,9,Food,Max,,monthly,2024-03-01",
+      ].join("\n");
+      const target = store(TARGET_CATEGORIES);
+      const result = await importTransactions(target, USER, file);
+      expect(result).toMatchObject({ ok: true, added: 1 });
+      expect(result.rejected.map((r) => r.line)).toEqual([3, 4]);
+      expect(result.rejected[1].reason).toMatch(/before/);
+      expect(await endsOfSeries(target)).toEqual({ "2024-03-10": null });
+    });
+
+    it("never stops a series the user kept logging past the file's last row", async () => {
+      const file = transactionsToCsv(await all(store(SOURCE_CATEGORIES, stopped())));
+      const target = store(TARGET_CATEGORIES, [netflix({ date: "2024-05-10" })]);
+      expect(await importTransactions(target, USER, file)).toMatchObject({ ok: true, added: 2 });
+      expect((await endsOfSeries(target))["2024-05-10"]).toBeNull();
+    });
   });
 
   it("stops at a failed write, says how far it got, and a re-run finishes without duplicates", async () => {
