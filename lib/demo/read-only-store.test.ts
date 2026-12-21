@@ -54,6 +54,7 @@ function everyWrite(store: Store) {
     "categories.remove": () => store.categories.remove(u, "demo-cat-books"),
     "transactions.add": () => store.transactions.add(u, fields),
     "transactions.addMany": () => store.transactions.addMany(u, [fields]),
+    "transactions.addMissing": () => store.transactions.addMissing(u, [{ fields, target: 1 }]),
     "transactions.update": () => store.transactions.update(u, "demo-tx-1", fields),
     "transactions.remove": () => store.transactions.remove(u, "demo-tx-1"),
     "transactions.setEndsOn": () => store.transactions.setEndsOn(u, "demo-tx-1", "2026-01-01"),

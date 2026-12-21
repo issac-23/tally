@@ -29,7 +29,10 @@ function answering(result: Answer | Answer[]) {
       },
     }
   );
-  const client = { from: (table: string) => (calls.push(`from(${table})`), chain) };
+  const client = {
+    from: (table: string) => (calls.push(`from(${table})`), chain),
+    rpc: (name: string, args: unknown) => (calls.push(`rpc(${name}, ${JSON.stringify(args)})`), chain),
+  };
   return { client: client as unknown as SupabaseClient, calls };
 }
 
@@ -137,6 +140,61 @@ describe("the Supabase store", () => {
       ok: false,
       error: { kind: "row-limit" },
     });
+  });
+
+  it("imports a chunk through one locked database call and reads its counts back (#301)", async () => {
+    const fields = {
+      amount: 3.5,
+      category_id: "c1",
+      description: null,
+      merchant: "Blue Bottle",
+      date: "2026-05-15",
+      recurrence: "once" as const,
+    };
+    const rows = [{ fields, target: 2 }];
+    const ok = answering({ data: [{ added: 1, skipped: 4 }] });
+    expect(await createSupabaseStore(ok.client).transactions.addMissing("u1", rows)).toEqual({
+      ok: true,
+      value: { added: 1, skipped: 4 },
+    });
+    // One call, not a read and then an insert: the function does both under the lock.
+    expect(ok.calls).toEqual([
+      `rpc(import_transactions_chunk, ${JSON.stringify({ p_user_id: "u1", p_rows: [{ ...fields, target: 2 }] })})`,
+    ]);
+
+    const capped = answering({ error: rowCap });
+    expect(await createSupabaseStore(capped.client).transactions.addMissing("u1", rows)).toEqual({
+      ok: false,
+      error: { kind: "row-limit" },
+    });
+    const notYoursRow = answering({ error: notYours });
+    expect(await createSupabaseStore(notYoursRow.client).transactions.addMissing("u1", rows)).toEqual({
+      ok: false,
+      error: { kind: "category-unavailable" },
+    });
+    // A function that answers without counts is a failure, not zero rows added.
+    const odd = answering({ data: null });
+    expect((await createSupabaseStore(odd.client).transactions.addMissing("u1", rows)).ok).toBe(false);
+  });
+
+  it("says to apply migration 016 when the import function is missing (#301)", async () => {
+    const rows = [
+      {
+        fields: { amount: 1, category_id: "c1", description: null, merchant: "A", date: "2026-05-15", recurrence: "once" as const },
+        target: 1,
+      },
+    ];
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const code of ["42883", "PGRST202"]) {
+      const missing = answering({ error: { code, message: "Could not find the function public.import_transactions_chunk" } });
+      expect((await createSupabaseStore(missing.client).transactions.addMissing("u1", rows)).ok).toBe(false);
+    }
+    expect(spy.mock.calls.filter(([m]) => String(m).includes("apply migration 016"))).toHaveLength(2);
+    // Any other failure is not blamed on the migration.
+    const other = answering({ error: { code: "XX000", message: "boom" } });
+    await createSupabaseStore(other.client).transactions.addMissing("u1", rows);
+    expect(spy.mock.calls.filter(([m]) => String(m).includes("apply migration 016"))).toHaveLength(2);
+    spy.mockRestore();
   });
 
   it("scopes a delete to the user and, for categories, to custom ones", async () => {

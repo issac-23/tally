@@ -225,3 +225,45 @@ describe("recurrence lists against lib/utils/recurrence.ts", () => {
     expect(recurrenceList(migration("006"))).toEqual(INCOME_RECURRENCE_OPTIONS.map((o) => o.value));
   });
 });
+
+describe("migration 016 (import_transactions_chunk) against 008 and the app", () => {
+  const sql016 = migration("016");
+  const sql008 = migration("008");
+
+  it("takes the lock enforce_row_cap takes, so imports and plain adds queue on one key", () => {
+    // enforce_row_cap: pg_advisory_xact_lock(hashtext(tg_table_name), hashtext(new.user_id::text))
+    expect(sql008).toMatch(/pg_advisory_xact_lock\(hashtext\(tg_table_name\), hashtext\(new\.user_id::text\)\)/);
+    expect(sql016).toMatch(/pg_advisory_xact_lock\(hashtext\('transactions'\), hashtext\(p_user_id::text\)\)/);
+  });
+
+  it("runs as the caller with an empty search_path, so RLS and the triggers apply", () => {
+    expect(sql016).toMatch(/security invoker/);
+    expect(sql016).not.toMatch(/security definer/);
+    expect(sql016).toMatch(/set search_path = ''/);
+  });
+
+  it("matches on every part of the app's expense key and counts only the user's rows", () => {
+    for (const part of [
+      "t.user_id = p_user_id",
+      "t.date = v_date",
+      "t.amount = v_amount",
+      "t.category_id is not distinct from v_category",
+      "coalesce(t.description, '')",
+      "lower(btrim(",
+      "t.recurrence = v_recur",
+    ]) {
+      expect(sql016).toContain(part);
+    }
+  });
+
+  it("refuses a user id that is not the session's before it takes any lock", () => {
+    const guard = sql016.indexOf("p_user_id is distinct from auth.uid()");
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(sql016.indexOf("pg_advisory_xact_lock"));
+  });
+
+  it("is callable by signed-in users only", () => {
+    expect(sql016).toMatch(/revoke execute on function public\.import_transactions_chunk\(uuid, jsonb\) from public, anon/);
+    expect(sql016).toMatch(/grant execute on function public\.import_transactions_chunk\(uuid, jsonb\) to authenticated/);
+  });
+});

@@ -552,7 +552,7 @@ describe("editing the date of a stopped row", () => {
 //   category changed) slips past, or saves before refusing
 // - editing the price of a row already in the series, or an unrelated field
 //   of an already-merged series, starts failing
-// - an import is blocked (it writes through addMany, not createTransaction)
+// - an import is blocked (it writes through addMissing, not createTransaction)
 describe("a repeating expense with no merchant", () => {
   const STOP = "2026-11-27";
   function seedUnnamed(): { store: Store; data: MemoryData } {

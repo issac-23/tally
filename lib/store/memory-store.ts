@@ -39,6 +39,7 @@ import {
   roundToCents,
   textLength,
 } from "@/lib/utils/limits";
+import { sameExpenseKey } from "@/lib/utils/expense-key";
 import { isRecurrence, seriesKey } from "@/lib/utils/recurrence";
 import type { TransactionFields } from "@/lib/utils/transaction-input";
 import {
@@ -243,6 +244,30 @@ export function createMemoryStore(options: MemoryOptions): Store {
 
   function budgetRecord(b: BudgetRow): BudgetRecord {
     return { id: b.id, category_id: b.category_id, amount: b.amount, category: categoryRef(b.category_id) };
+  }
+
+  /** Every row is checked as add would check it before any is kept: one insert statement saves all of its rows or none. */
+  function insertAll(userId: string, rows: TransactionFields[]): StoreResult<void> {
+    const count = mine(data.transactions).length;
+    for (const [i, fields] of rows.entries()) {
+      if (!categoryUsable(userId, fields.category_id)) {
+        return storeFailed({ kind: "category-unavailable" });
+      }
+      if (count + i >= MAX_TRANSACTIONS) return rowLimit();
+      const bad = transactionViolation(fields);
+      if (bad) return bad;
+    }
+    const created_at = createdNow();
+    for (const fields of rows) {
+      data.transactions.push({
+        id: transactionId(),
+        user_id: userId,
+        ...fields,
+        amount: cents(fields.amount),
+        created_at,
+      });
+    }
+    return stored(undefined);
   }
 
   const mine = <T extends { user_id: string }>(rows: T[]) =>
@@ -555,30 +580,26 @@ export function createMemoryStore(options: MemoryOptions): Store {
           return stored(undefined);
         }),
 
-      addMany: (userId, rows) =>
+      addMany: (userId, rows) => write(userId, () => insertAll(userId, rows)),
+
+      // One synchronous step, as the database function is one locked step: the
+      // count and the insert can't be split by another request.
+      addMissing: (userId, rows) =>
         write(userId, () => {
-          // Every row is checked as add would check it before any is kept: one
-          // insert statement saves all of its rows or none.
-          const count = mine(data.transactions).length;
-          for (const [i, fields] of rows.entries()) {
-            if (!categoryUsable(userId, fields.category_id)) {
-              return storeFailed({ kind: "category-unavailable" });
-            }
-            if (count + i >= MAX_TRANSACTIONS) return rowLimit();
-            const bad = transactionViolation(fields);
-            if (bad) return bad;
+          const held = new Map<string, number>();
+          for (const t of mine(data.transactions)) {
+            const key = sameExpenseKey(transactionRecord(t));
+            held.set(key, (held.get(key) ?? 0) + 1);
           }
-          const created_at = createdNow();
-          for (const fields of rows) {
-            data.transactions.push({
-              id: transactionId(),
-              user_id: userId,
-              ...fields,
-              amount: cents(fields.amount),
-              created_at,
-            });
+          const fresh: TransactionFields[] = [];
+          for (const { fields, target } of rows) {
+            const key = sameExpenseKey(fields);
+            if ((held.get(key) ?? 0) >= target) continue;
+            held.set(key, (held.get(key) ?? 0) + 1);
+            fresh.push(fields);
           }
-          return stored(undefined);
+          const result = insertAll(userId, fresh);
+          return result.ok ? stored({ added: fresh.length, skipped: rows.length - fresh.length }) : result;
         }),
 
       update: (userId, id, fields, clearEnd) =>

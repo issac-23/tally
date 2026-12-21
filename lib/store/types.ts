@@ -90,6 +90,12 @@ export type StoreResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: StoreError };
 
+/** A row for addMissing and how many expenses with its key the user should hold once it is in. */
+export interface MissingRow {
+  fields: TransactionFields;
+  target: number;
+}
+
 export interface Store {
   profiles: {
     /** Null when the user has no profile row. */
@@ -159,6 +165,14 @@ export interface Store {
     add(userId: string, fields: TransactionFields): Promise<StoreResult<void>>;
     /** All of the rows in one write, or none of them when it fails. */
     addMany(userId: string, rows: TransactionFields[]): Promise<StoreResult<void>>;
+    /**
+     * The import's insert. In one step that no other write of the user's can
+     * interleave with, each row is stored only while the user holds fewer
+     * than its `target` expenses with the same key (lib/utils/expense-key.ts);
+     * rows after that are skipped. A rejected row fails the chunk and stores
+     * none of it, as addMany does.
+     */
+    addMissing(userId: string, rows: MissingRow[]): Promise<StoreResult<{ added: number; skipped: number }>>;
     /** False when no expense of the user's has that id. */
     update(
       userId: string,
