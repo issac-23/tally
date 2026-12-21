@@ -199,3 +199,29 @@ describe("loadFinancialPicture in the viewer's zone", () => {
     expect(result.picture.spending.this_week).toBe(42);
   });
 });
+
+describe("loadFinancialPicture with a row dated after the viewer's today", () => {
+  // Validation accepts dates up to +14h ahead of UTC, so a US viewer can log
+  // "tomorrow". Every window must leave it out, not just the tiles.
+  it("leaves it out of the breakdowns and burn rate like the This month tile", async () => {
+    const store = createMemoryStore({
+      viewerId: USER_ID,
+      data: {
+        profile: { id: USER_ID, savings_balance: 1000, onboarded: true },
+        categories: [],
+        transactions: [
+          { id: "t1", user_id: USER_ID, amount: 42, description: "Dinner", merchant: "Diner", category_id: null, date: "2026-03-09", recurrence: "once", created_at: "2026-03-10T02:00:00.000Z" },
+          { id: "t2", user_id: USER_ID, amount: 500, description: "Tomorrow", merchant: "Later", category_id: null, date: "2026-03-10", recurrence: "once", created_at: "2026-03-10T02:00:00.000Z" },
+        ],
+        incomeSources: [],
+      },
+    });
+    const result = await loadFinancialPicture(store, USER_ID, new Date("2026-03-10T02:00:00Z"), "America/New_York");
+    if (result.status !== "ready") throw new Error(result.status);
+    const { picture } = result;
+    expect(picture.spending.this_month).toBe(42);
+    expect(picture.categorySlices.reduce((n, s) => n + s.amount, 0)).toBe(42);
+    expect(picture.merchantSlices.map((s) => s.amount)).toEqual([42]);
+    expect(picture.burnRate).toBe(42);
+  });
+});
