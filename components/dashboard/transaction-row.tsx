@@ -13,6 +13,8 @@ export interface TransactionRowData {
   merchant: string | null;
   date: string;
   recurrence?: string | null;
+  /** A stopped series' stop, on its newest row; carried in the CSV export. */
+  ends_on?: string | null;
   category: {
     id: string;
     name: string;

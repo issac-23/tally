@@ -15,7 +15,9 @@
  * finishes the job: rows that made it in are skipped as duplicates. Each chunk
  * goes in through addMissing, which checks and inserts as one locked step per
  * user, so a copy of the file another request stores meanwhile is skipped and
- * two imports never both insert the same rows (#301).
+ * two imports never both insert the same rows (#301). A row that carries an
+ * end date (#327) stops its series once it is in, when it is the series' newest
+ * row, so a stopped commitment comes back stopped.
  */
 
 import type { StoreError, TransactionRecord } from "@/lib/store/types";
@@ -46,6 +48,7 @@ export const PREVIEW_SAMPLE_SIZE = 20;
 export interface ImportPreviewRow extends TransactionFields {
   line: number;
   categoryName: string;
+  endsOn: string | null;
 }
 
 export type ImportPreview =
@@ -116,7 +119,7 @@ async function plan(store: Store, text: string) {
       unclaimed.set(key, left - 1);
       duplicates++;
     } else {
-      toAdd.push({ ...validated.fields, line: row.line, categoryName: row.categoryName });
+      toAdd.push({ ...validated.fields, line: row.line, categoryName: row.categoryName, endsOn: row.endsOn });
     }
   }
   rejected.sort((a, b) => a.line - b.line);
@@ -233,6 +236,25 @@ export async function importTransactions(
       const { holders, failed } = await carryStops(store, userId, touched.map((key) => stops.get(key)!));
       touched.forEach((key, n) => stops.set(key, holders[n]));
       if (failed) carryFailed = true;
+    }
+
+    // The stops the file itself carries, for series the store hadn't stopped.
+    // Only onto the row that is the series' newest, so an older export never
+    // stops a series the user has kept logging.
+    const fileStops = chunk.filter((r) => r.endsOn && r.recurrence !== "once" && !stops.has(seriesKey(r)));
+    if (fileStops.length > 0) {
+      const now = await store.transactions.listRecurring();
+      if (!now.ok) {
+        carryFailed = true;
+      } else {
+        for (const r of fileStops) {
+          const head = seriesHead(now.value, r);
+          if (!head || head.ends_on || head.date !== r.date) continue;
+          const set = await store.transactions.setEndsOn(userId, head.id, r.endsOn);
+          if (!set.ok || !set.value) carryFailed = true;
+          else head.ends_on = r.endsOn;
+        }
+      }
     }
   }
   return carryFailed ? { ok: true, added, duplicates, rejected, carryFailed } : { ok: true, added, duplicates, rejected };

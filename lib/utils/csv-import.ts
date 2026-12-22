@@ -8,7 +8,9 @@
  * importer.
  */
 
-import { CSV_HEADERS } from "./csv";
+import { CSV_HEADERS, LEGACY_CSV_HEADERS } from "./csv";
+import { optionalIsoDate } from "./fields";
+import { isIsoDate } from "./input";
 import type { TransactionInput } from "./transaction-input";
 
 export const MAX_IMPORT_BYTES = 512 * 1024;
@@ -96,6 +98,8 @@ export interface ImportRow {
   input: TransactionInput;
   /** The category as the file names it, for showing back to the user. */
   categoryName: string;
+  /** The stop the file carries on this row, if any. */
+  endsOn: string | null;
 }
 
 export interface ImportRejection {
@@ -128,7 +132,8 @@ export function readImportFile(
   if (!header) return { ok: false, error: "That file is empty." };
 
   const names = header.cells.map((c) => c.trim().toLowerCase());
-  if (names.join(",") !== CSV_HEADERS.join(",")) {
+  const columns = names.join(",") === LEGACY_CSV_HEADERS.join(",") ? LEGACY_CSV_HEADERS.length : CSV_HEADERS.length;
+  if (names.join(",") !== CSV_HEADERS.slice(0, columns).join(",")) {
     return {
       ok: false,
       error: `That isn't a Tally export: the first line should be ${CSV_HEADERS.join(",")}.`,
@@ -150,14 +155,14 @@ export function readImportFile(
   const rows: ImportRow[] = [];
   const rejected: ImportRejection[] = [];
   for (const { line, cells } of records) {
-    if (cells.length !== CSV_HEADERS.length) {
+    if (cells.length !== columns) {
       rejected.push({
         line,
-        reason: `Expected ${CSV_HEADERS.length} columns, found ${cells.length}.`,
+        reason: `Expected ${columns} columns, found ${cells.length}.`,
       });
       continue;
     }
-    const [date, amount, category, merchant, description, recurrence] = cells.map(unguard);
+    const [date, amount, category, merchant, description, recurrence, endsText = ""] = cells.map(unguard);
 
     // Number() would also take "1e3", "0x10" and "Infinity".
     if (!/^\d+(\.\d+)?$/.test(amount.trim())) {
@@ -175,9 +180,20 @@ export function readImportFile(
       continue;
     }
 
+    const ends = optionalIsoDate(endsText.trim(), `"${endsText}" isn't an end date.`);
+    if (!ends.ok) {
+      rejected.push({ line, reason: ends.error });
+      continue;
+    }
+    if (ends.value && isIsoDate(date.trim()) && ends.value < date.trim()) {
+      rejected.push({ line, reason: "Its end date is before its date." });
+      continue;
+    }
+
     rows.push({
       line,
       categoryName,
+      endsOn: ends.value,
       input: {
         date: date.trim(),
         amount: amount.trim(),

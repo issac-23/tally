@@ -23,10 +23,15 @@ describe("transactionsToCsv", () => {
   it("exports transaction fields in stable column order", () => {
     expect(transactionsToCsv([tx()])).toBe(
       "\uFEFF" + [
-        "date,amount,category,merchant,description,recurrence",
-        "2026-05-24,12.50,Food,Tatte Bakery,Coffee,once",
+        "date,amount,category,merchant,description,recurrence,ends_on",
+        "2026-05-24,12.50,Food,Tatte Bakery,Coffee,once,",
       ].join("\n")
     );
+  });
+
+  it("writes a stopped series' end date in the last column", () => {
+    const csv = transactionsToCsv([tx({ recurrence: "monthly", ends_on: "2026-06-24" })]);
+    expect(csv.split("\n")[1]).toBe("2026-05-24,12.50,Food,Tatte Bakery,Coffee,monthly,2026-06-24");
   });
 
   it("escapes commas, quotes, and new lines", () => {
@@ -66,8 +71,8 @@ describe("transactionsToCsv", () => {
       ])
     ).toBe(
       "\uFEFF" + [
-        "date,amount,category,merchant,description,recurrence",
-        "2026-05-24,12.50,,,,once",
+        "date,amount,category,merchant,description,recurrence,ends_on",
+        "2026-05-24,12.50,,,,once,",
       ].join("\n")
     );
   });
