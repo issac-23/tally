@@ -148,7 +148,9 @@ export async function loadFinancialPicture(
   const budgetRows = budgets.ok ? budgets.value ?? [] : [];
 
   const spendingStart = windowStart(todayKey, SPENDING_WINDOW_DAYS);
-  const last30 = windowRows.filter((t) => t.date >= spendingStart);
+  // Bounded at the viewer's today like the tiles: a row dated ahead (validation
+  // allows up to +14h of UTC) must not reach the breakdowns or burn rate alone.
+  const last30 = windowRows.filter((t) => t.date >= spendingStart && t.date <= todayKey);
 
   const monthly = monthlyIncome(incomeSources, now, timeZone);
   const incomeSchedule = incomeByMonth(
