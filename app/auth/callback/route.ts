@@ -23,6 +23,9 @@ export async function GET(request: Request) {
       response.cookies.delete(DEMO_COOKIE);
       return response;
     }
+    console.error("auth callback exchange failed:", error);
+  } else {
+    console.error("auth callback got no code:", searchParams.get("error_description"));
   }
 
   // Something went wrong — send them home with an error flag

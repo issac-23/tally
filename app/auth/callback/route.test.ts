@@ -30,10 +30,13 @@ describe("auth callback", () => {
 
   it("leaves the demo cookie alone when sign-in fails", async () => {
     supabase.exchange.mockResolvedValue({ error: new Error("bad code") });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await GET(new Request("http://localhost:3000/auth/callback?code=abc"));
 
     expect(new URL(response.headers.get("location")!).search).toBe("?error=auth_failed");
     expect(response.headers.get("set-cookie")).toBeNull();
+    expect(log).toHaveBeenCalledWith("auth callback exchange failed:", new Error("bad code"));
+    log.mockRestore();
   });
 });
