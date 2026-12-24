@@ -148,9 +148,11 @@ function leave(rows: TransactionRecord[], row: TransactionRecord): EndsOnWrite[]
  * A stopped head moved to a new key but the retag didn't land, so the older
  * rows stay under the old key as a series of their own. The edited row keeps
  * its stop (it was stopped); the older series gets the same stop on its newest
- * row too, or it would count in the runway again. That holds when the edit
- * resumed the head: the older rows are a duplicate of it, not the series. Both halves are the series
- * the user stopped, so nothing is moved, only copied.
+ * row too, or it would count in the runway again. Both halves are the series
+ * the user stopped, so the stop is copied, not moved.
+ *
+ * That also holds when the edit resumed the head: the older rows are then a
+ * duplicate of it, not the series.
  */
 function strand(
   rows: TransactionRecord[],

@@ -10,6 +10,7 @@ import {
   UNNAMED_SERIES_MESSAGE,
   updateTransaction,
 } from "./transaction";
+import { seriesWrites } from "./series";
 import type { Store } from "./write";
 import { presetCategory, USER } from "@/lib/test-support";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
@@ -942,6 +943,19 @@ describe("a stopped series head whose retag fails", () => {
     expect(endsOn(data)).toEqual([null, "2026-11-27", null]);
     expect(await monthly(store, "2026-12-01")).toBe(15);
     spy.mockRestore();
+  });
+
+  it("writes no stop on an older head dated after the stop day", () => {
+    const rows = seed().data.transactions.map((t) => ({ ...t, ends_on: t.ends_on ?? null, category: null }));
+    const before = { ...rows[2], ends_on: "2026-09-20" };
+    const writes = seriesWrites(rows, {
+      kind: "edit",
+      before,
+      after: { ...fields("Disney"), date: "2026-09-10", recurrence: "monthly" },
+      retagged: [],
+      stop: before.ends_on,
+    });
+    expect(writes.filter((w) => w.id === "t2")).toEqual([]);
   });
 
   it("says so when the stop can't be placed on the older rows", async () => {
