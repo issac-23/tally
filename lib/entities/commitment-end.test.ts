@@ -10,6 +10,7 @@ import {
   UNNAMED_SERIES_MESSAGE,
   updateTransaction,
 } from "./transaction";
+import { seriesWrites } from "./series";
 import type { Store } from "./write";
 import { presetCategory, USER } from "@/lib/test-support";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
@@ -881,6 +882,88 @@ describe("a series read that fails when editing into a repeating series", () => 
     expect(data.transactions.find((t) => t.id === "x")?.merchant).toBe("Netflix");
     data.transactions.push({ ...data.transactions[0], id: "y", recurrence: "once", merchant: "Spotify" });
     expect((await updateTransaction(broken, USER, "y", edit(null, { recurrence: "once" }))).ok).toBe(true);
+    spy.mockRestore();
+  });
+});
+
+// A stopped series head edited to a new key while the retag fails (#317). The
+// older rows stay under the old key, so the stop must still cover them. Ways
+// it could go wrong:
+// - the stop moves with the edited row and the older rows, now a series of
+//   their own, have none, so they count in the runway again
+// - the stop lands on the oldest or first-listed older row, not the newest
+// - the stop is copied when the retag landed, or when the series had no stop
+// - a head edited past its stop day (which resumes it) leaves the older rows
+//   unstopped, so they count beside it: two Netflix-sized charges, not one
+// - the edited row loses its own stop, so it counts on its own
+// - the copy fails and the user is told it all worked
+// - the older head dated after the stop day takes a stop that would be a no-op
+describe("a stopped series head whose retag fails", () => {
+  const fails = { ok: false, error: { kind: "failed", cause: new Error("write") } } as const;
+  const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {});
+  const endsOn = (data: MemoryData) => data.transactions.map((t) => t.ends_on ?? null);
+  async function stoppedSeed() {
+    const seeded = seed();
+    await stopRecurring(seeded.store, USER, "t3", "2026-11-27");
+    return seeded;
+  }
+
+  it("keeps the older rows out of the runway by stopping their newest row too", async () => {
+    const spy = quiet();
+    const { store, data } = await stoppedSeed();
+    const broken = withTransactions(store, { retag: async () => fails });
+    const result = await updateTransaction(broken, USER, "t3", fields("Disney"));
+    expect(result).toMatchObject({ ok: false, error: SERIES_NOT_UPDATED_MESSAGE });
+    expect(data.transactions.map((t) => t.merchant)).toEqual(["Netflix", "Netflix", "Disney"]);
+    expect(endsOn(data)).toEqual([null, "2026-11-27", "2026-11-27"]);
+    expect(await monthly(store, "2026-11-27")).toBe(0);
+    spy.mockRestore();
+  });
+
+  it("changes nothing extra when the retag lands", async () => {
+    const { store, data } = await stoppedSeed();
+    expect((await updateTransaction(store, USER, "t3", fields("Disney"))).ok).toBe(true);
+    expect(endsOn(data)).toEqual([null, null, "2026-11-27"]);
+  });
+
+  it("writes no stop for a series that wasn't stopped", async () => {
+    const spy = quiet();
+    const { store, data } = seed();
+    const broken = withTransactions(store, { retag: async () => fails });
+    await updateTransaction(broken, USER, "t3", fields("Disney"));
+    expect(endsOn(data)).toEqual([null, null, null]);
+    spy.mockRestore();
+  });
+
+  it("stops the older rows when the edit resumes the series, so only one charge counts", async () => {
+    const spy = quiet();
+    const { store, data } = await stoppedSeed();
+    const broken = withTransactions(store, { retag: async () => fails });
+    await updateTransaction(broken, USER, "t3", { ...fields("Disney"), date: "2026-12-01" });
+    expect(endsOn(data)).toEqual([null, "2026-11-27", null]);
+    expect(await monthly(store, "2026-12-01")).toBe(15);
+    spy.mockRestore();
+  });
+
+  it("writes no stop on an older head dated after the stop day", () => {
+    const rows = seed().data.transactions.map((t) => ({ ...t, ends_on: t.ends_on ?? null, category: null }));
+    const before = { ...rows[2], ends_on: "2026-09-20" };
+    const writes = seriesWrites(rows, {
+      kind: "edit",
+      before,
+      after: { ...fields("Disney"), date: "2026-09-10", recurrence: "monthly" },
+      retagged: [],
+      stop: before.ends_on,
+    });
+    expect(writes.filter((w) => w.id === "t2")).toEqual([]);
+  });
+
+  it("says so when the stop can't be placed on the older rows", async () => {
+    const spy = quiet();
+    const { store } = await stoppedSeed();
+    const broken = withTransactions(store, { retag: async () => fails, setEndsOn: async () => fails });
+    const result = await updateTransaction(broken, USER, "t3", fields("Disney"));
+    expect(result).toMatchObject({ ok: false, error: SERIES_NOT_UPDATED_MESSAGE });
     spy.mockRestore();
   });
 });
