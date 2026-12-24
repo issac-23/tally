@@ -1,12 +1,13 @@
-date,amount,category,merchant,description,recurrence
-2024-03-08,15.00,Pets,,,weekly
-2024-03-07,3.50,Food,Blue Bottle,Coffee,once
-2024-03-07,3.50,Food,Blue Bottle,Coffee,once
-2024-03-06,3.00,Food,,"''-5 off, really",once
-2024-03-06,2.00,Food,,'quoted on purpose,once
-2024-03-05,30.00,Pets,'@vet,'-note,once
-2024-03-04,9.99,Food,'+44 Shop,'=SUM(A1),once
+﻿date,amount,category,merchant,description,recurrence,ends_on
+2024-03-09,6.50,Food,Café Müller 東京,'=crème brûlée,once,
+2024-03-08,15.00,Pets,,,weekly,
+2024-03-07,3.50,Food,Blue Bottle,Coffee,once,
+2024-03-07,3.50,Food,Blue Bottle,Coffee,once,
+2024-03-06,3.00,Food,,"''-5 off, really",once,
+2024-03-06,2.00,Food,,'quoted on purpose,once,
+2024-03-05,30.00,Pets,'@vet,'-note,once,
+2024-03-04,9.99,Food,'+44 Shop,'=SUM(A1),once,
 2024-03-03,4.20,Food,"Cafe, Corner","Said ""hi"", then
-left",once
-2024-03-02,1800.00,Housing,Landlord,Rent,monthly
-2024-03-01,12.50,Food,Sweetgreen,Lunch,once
+left",once,
+2024-03-02,1800.00,Housing,Landlord,Rent,monthly,
+2024-03-01,12.50,Food,Sweetgreen,Lunch,once,
