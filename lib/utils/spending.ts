@@ -26,27 +26,12 @@ function isOnOrAfter(dateStr: string, start: string): boolean {
 }
 
 /**
- * Total spent in the last 30 days. Used as the baseline for runway math.
- * Returns 0 if there are no transactions in the window.
- */
-export function monthlyAverageSpend(
-  transactions: AmountDated[],
-  now: Date = new Date(),
-  timeZone?: string
-): number {
-  const cutoff = windowStart(todayIn(now, timeZone), 30);
-  return transactions
-    .filter((t) => isOnOrAfter(t.date, cutoff))
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-}
-
-/**
  * What the user is committed to spending per month — the figure the runway
  * and projection are built on.
  *
- * This deliberately differs from monthlyAverageSpend, which reports what was
- * actually spent in the last 30 days and stays the number behind the summary
- * tiles and breakdowns. Runway needs a forward-looking rate instead:
+ * This deliberately differs from what was actually spent in the last 30 days,
+ * the number behind the summary tiles and breakdowns. Runway needs a
+ * forward-looking rate instead:
  *
  *  - one-off expenses count only while they sit in the 30-day window;
  *  - standing commitments count at their monthly equivalent every month,

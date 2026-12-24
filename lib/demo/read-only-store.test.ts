@@ -53,7 +53,6 @@ function everyWrite(store: Store) {
     "categories.add": () => store.categories.add(u, { name: "Travel", color: "#123456" }),
     "categories.remove": () => store.categories.remove(u, "demo-cat-books"),
     "transactions.add": () => store.transactions.add(u, fields),
-    "transactions.addMany": () => store.transactions.addMany(u, [fields]),
     "transactions.addMissing": () => store.transactions.addMissing(u, [{ fields, target: 1 }]),
     "transactions.update": () => store.transactions.update(u, "demo-tx-1", fields),
     "transactions.remove": () => store.transactions.remove(u, "demo-tx-1"),

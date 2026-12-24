@@ -46,6 +46,3 @@ export function CategoryIcon({
   const Icon = (name && iconMap[name]) || Tag;
   return <Icon size={size} className={className} aria-hidden />;
 }
-
-/** Used when listing categories in pickers (since <option> can't render JSX). */
-export const CATEGORY_ICON_NAMES = Object.keys(iconMap);

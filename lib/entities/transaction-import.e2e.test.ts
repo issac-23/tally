@@ -388,7 +388,7 @@ function racingAtInsert(inner: Store, beforeInsert: () => Promise<unknown>): Sto
     }
     return tx[name](...args);
   };
-  const hooked = Object.fromEntries(["addMany", "addMissing"].filter((n) => n in tx).map((n) => [n, wrap(n)]));
+  const hooked = { addMissing: wrap("addMissing") as Store["transactions"]["addMissing"] };
   return { ...inner, transactions: { ...inner.transactions, ...hooked } };
 }
 

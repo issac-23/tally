@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { today } from "@/lib/utils/calendar";
 import {
-  monthlyAverageSpend,
   monthlyBurnRate,
   spendingSummary,
 } from "./spending";
@@ -97,41 +96,6 @@ function tx(daysAgoFromNow: number, amount: number | string) {
   return { amount, date: d.toISOString().slice(0, 10) };
 }
 
-describe("monthlyAverageSpend", () => {
-  beforeEach(() => {
-    // Pin "now" to a noon-UTC date for deterministic date math.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-05-15T12:00:00Z"));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("returns 0 for an empty transaction list", () => {
-    expect(monthlyAverageSpend([])).toBe(0);
-  });
-
-  it("sums all transactions within the last 30 days", () => {
-    const txs = [tx(0, 50), tx(10, 100), tx(28, 25)];
-    expect(monthlyAverageSpend(txs)).toBe(175);
-  });
-
-  it("excludes transactions older than 30 days", () => {
-    const txs = [tx(10, 100), tx(45, 999)];
-    expect(monthlyAverageSpend(txs)).toBe(100);
-  });
-
-  it("coerces string amounts to numbers", () => {
-    const txs = [{ amount: "25.50", date: tx(5, 0).date }];
-    expect(monthlyAverageSpend(txs)).toBe(25.5);
-  });
-
-  it("includes today's transactions in the window", () => {
-    expect(monthlyAverageSpend([tx(0, 42)])).toBe(42);
-  });
-});
-
 describe("spendingSummary", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -216,14 +180,12 @@ describe("spendingSummary in the viewer's zone", () => {
     });
   });
 
-  it("carries the zone into the burn rate and the 30-day average", () => {
+  it("carries the zone into the burn rate", () => {
     // The window's far edge moves with today too: the 30 days ending on the
     // 9th start on 8 February, those ending on the 10th start on the 9th, so
     // this one is inside the window in New York and has just dropped out of
     // it in UTC.
     const edge = [{ amount: 10, date: "2026-02-08" }];
-    expect(monthlyAverageSpend(edge, lateEvening, "America/New_York")).toBe(10);
-    expect(monthlyAverageSpend(edge, lateEvening, "UTC")).toBe(0);
     expect(
       monthlyBurnRate(
         edge.map((t) => ({ ...t, recurrence: "once" })),

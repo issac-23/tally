@@ -239,67 +239,6 @@ describe("transactions", () => {
     });
   });
 
-  // addMany is one insert statement. Ways it can go wrong: a bad row in the
-  // middle leaves the rows before it saved; the cap is checked once for the
-  // batch instead of per row, letting a batch run past it; a fault or another
-  // user's id saves anything.
-  describe("addMany", () => {
-    it("adds every row in order", async () => {
-      const { store } = setup();
-      expect(
-        await store.transactions.addMany(ME, [expense({ merchant: "a" }), expense({ merchant: "b" })])
-      ).toEqual({ ok: true, value: undefined });
-      const all = await store.transactions.listAll();
-      expect(all.ok && all.value.map((t) => t.merchant)).toEqual(["b", "a"]);
-    });
-
-    it("saves none of the rows when one is turned down", async () => {
-      const { store, data } = setup();
-      const ok = expense();
-      for (const [bad, kind] of [
-        [expense({ category_id: "theirs" }), "category-unavailable"],
-        [expense({ amount: 0 }), "failed"],
-      ] as const) {
-        const result = await store.transactions.addMany(ME, [ok, bad, ok]);
-        expect(!result.ok && result.error.kind).toBe(kind);
-      }
-      expect(data.transactions).toHaveLength(0);
-    });
-
-    it("counts each row against the cap", async () => {
-      const { store, data } = setup();
-      const template = { ...expense(), id: "", user_id: ME, category_id: null, created_at: "2026-01-01" };
-      for (let i = 0; i < MAX_TRANSACTIONS - 1; i++) data.transactions.push({ ...template, id: `t${i}` });
-      expect(await store.transactions.addMany(ME, [expense(), expense()])).toEqual({
-        ok: false,
-        error: { kind: "row-limit" },
-      });
-      expect(data.transactions).toHaveLength(MAX_TRANSACTIONS - 1);
-      expect((await store.transactions.addMany(ME, [expense()])).ok).toBe(true);
-    });
-
-    it("gives one batch one created_at, like now() in one statement, and breaks the tie by id", async () => {
-      const { store, data } = setup();
-      // Enough rows that the id sequence crosses a digit boundary (9 -> 10).
-      const rows = Array.from({ length: 12 }, (_, i) => expense({ merchant: `m${i}` }));
-      expect((await store.transactions.addMany(ME, rows)).ok).toBe(true);
-      expect(new Set(data.transactions.map((t) => t.created_at)).size).toBe(1);
-      const all = await store.transactions.listAll();
-      const ids = all.ok ? all.value.map((t) => t.id) : [];
-      expect(ids).toEqual([...ids].sort().reverse());
-      expect(all.ok && all.value.map((t) => t.merchant)).toEqual(rows.map((r) => r.merchant).reverse());
-    });
-
-    it("saves nothing on a fault or for another user", async () => {
-      const broken = setup({ failWrites: true });
-      expect((await broken.store.transactions.addMany(ME, [expense()])).ok).toBe(false);
-      expect(broken.data.transactions).toHaveLength(0);
-      const { store, data } = setup();
-      expect((await store.transactions.addMany(OTHER, [expense()])).ok).toBe(false);
-      expect(data.transactions).toHaveLength(0);
-    });
-  });
-
   // addMissing is the import's locked check-and-insert (#301). Ways it can go
   // wrong: it counts another user's rows or ignores the user's own; it keys
   // looser or stricter than the plan (merchant case and spaces, null against
