@@ -7,7 +7,7 @@
  */
 
 import type { BudgetRecord, TransactionRecord } from "@/lib/store/types";
-import { monthKey } from "./calendar";
+import { monthKey, today } from "./calendar";
 
 export type BudgetLevel = "ok" | "warning" | "over";
 
@@ -46,12 +46,13 @@ export function budgetUsage(
   now: Date,
   timeZone?: string
 ): BudgetUsage[] {
-  // A day key starts with its month key, and the prefix also keeps out a
-  // row dated tomorrow that is already next month.
+  // A day key starts with its month key. A row dated after the viewer's today
+  // isn't spent yet, as in the other windows.
+  const todayKey = today(now, timeZone);
   const month = `${monthKey(now, timeZone)}-`;
   const spentCents = new Map<string, number>();
   for (const t of transactions) {
-    if (t.category_id === null || !t.date.startsWith(month)) continue;
+    if (t.category_id === null || !t.date.startsWith(month) || t.date > todayKey) continue;
     spentCents.set(t.category_id, (spentCents.get(t.category_id) ?? 0) + toCents(t.amount));
   }
 
