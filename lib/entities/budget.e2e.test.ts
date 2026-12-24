@@ -198,6 +198,14 @@ describe("budgets, set and read back on the dashboard", () => {
     );
   });
 
+  it("leaves out a row dated after the viewer's today", async () => {
+    const { store } = seed();
+    await setBudget(store, USER, "cat-food", 100);
+    // The 27th in Los Angeles: the 70 dated the 28th is tomorrow.
+    const result = await loadFinancialPicture(store, USER, new Date("2026-02-27T20:00:00Z"), TZ);
+    expect(result.status === "ready" && result.picture.budgets[0]?.spent).toBe(9.99);
+  });
+
   it("refuses amounts that can't be a budget and stores nothing", async () => {
     const { store } = seed();
     const positive = "Amount must be greater than zero.";
