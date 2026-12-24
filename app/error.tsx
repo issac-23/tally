@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import { ErrorPanel } from "@/components/ui/error-panel";
+import { ErrorBoundaryPanel } from "@/components/ui/error-boundary-panel";
 
 /**
  * The catch-all: the landing page, the sign-in screen, and anything else
@@ -16,25 +15,13 @@ export default function RootError({
   error: Error & { digest?: string };
   unstable_retry: () => void;
 }) {
-  useEffect(() => {
-    console.error("[tally] render failed", error);
-  }, [error]);
-
   return (
-    <main className="px-6 py-20">
-      <ErrorPanel
-        title="Something went wrong"
-        message="That didn't work. Trying again usually does it."
-        digest={error.digest}
-      >
-        <button
-          type="button"
-          onClick={() => unstable_retry()}
-          className="btn-primary px-4 py-2 text-sm"
-        >
-          Try again
-        </button>
-      </ErrorPanel>
-    </main>
+    <ErrorBoundaryPanel
+      tag="render failed"
+      title="Something went wrong"
+      message="That didn't work. Trying again usually does it."
+      error={error}
+      retry={unstable_retry}
+    />
   );
 }
