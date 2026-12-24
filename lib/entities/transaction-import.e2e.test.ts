@@ -224,6 +224,23 @@ describe("export then import", () => {
       expect(await endsOfSeries(target)).toEqual({ "2024-02-10": null, "2024-03-10": "2024-04-01" });
     });
 
+    // Issue #336: rows skipped as duplicates still carry the file's stop.
+    it("stops a live series the file's duplicate rows end, and retries a failed stop", async () => {
+      const file = transactionsToCsv(await all(store(SOURCE_CATEGORIES, stopped())));
+      const target = store(TARGET_CATEGORIES, [older(), netflix()]);
+      const failed = { ok: false as const, error: { kind: "failed" as const, cause: "connection reset" } };
+      const flaky: Store = {
+        ...target,
+        transactions: { ...target.transactions, setEndsOn: () => Promise.resolve(failed) },
+      };
+
+      expect(await importTransactions(flaky, USER, file)).toMatchObject({ ok: true, added: 0, duplicates: 2, carryFailed: true });
+      expect(await endsOfSeries(target)).toEqual({ "2024-02-10": null, "2024-03-10": null });
+
+      expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 0, duplicates: 2, rejected: [] });
+      expect(await endsOfSeries(target)).toEqual({ "2024-02-10": null, "2024-03-10": "2024-04-01" });
+    });
+
     it("still takes a six-column file from before ends_on, with the series live", async () => {
       const file = csv("2024-02-10,15.49,Food,Netflix,,monthly", "2024-03-10,15.49,Food,Netflix,,monthly");
       const target = store(TARGET_CATEGORIES);
