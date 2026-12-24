@@ -113,6 +113,7 @@ in this order:
 13. `013_db_hardening.sql`
 14. `014_validate_and_unique_names.sql`
 15. `015_dedupe_category_names.sql`
+16. `016_import_transactions_chunk.sql`
 
 ### Google sign-in
 

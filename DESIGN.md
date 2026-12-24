@@ -119,7 +119,7 @@ Short, tied to a state change, and switched off under `prefers-reduced-motion`. 
 
 ## Logo
 
-`components/ui/Logo.tsx`: a Pen Blue rounded square with a bold white "T", in three sizes (sm 32px, md 36px, lg 56px), optionally followed by a bold "Tally" wordmark.
+`components/ui/logo.tsx`: a Pen Blue rounded square with a bold white "T", in three sizes (sm 32px, md 36px, lg 56px), optionally followed by a bold "Tally" wordmark.
 
 ## Pending
 
