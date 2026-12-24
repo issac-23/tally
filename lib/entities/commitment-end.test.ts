@@ -854,3 +854,33 @@ describe("a series step that fails", () => {
     expect(endsOn(data)).toEqual([null, "2026-11-27"]);
   });
 });
+
+describe("a series read that fails when editing into a repeating series", () => {
+  const readFails = { ok: false, error: { kind: "failed", cause: new Error("read") } } as const;
+  const edit = (merchant: string | null, over: Record<string, unknown> = {}) =>
+    ({ ...fields(merchant), date: "2026-12-01", recurrence: "monthly", ...over });
+
+  it("refuses an edit into an unnamed series and saves nothing", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { store, data } = seed();
+    data.transactions.push({ ...data.transactions[0], id: "x", recurrence: "once", merchant: "Spotify" });
+    const before = structuredClone(data.transactions);
+    const broken = withTransactions(store, { listSeries: async () => readFails });
+    expect(await updateTransaction(broken, USER, "x", edit(null))).toEqual({ ok: false, error: GENERIC_ERROR });
+    expect(data.transactions).toEqual(before);
+    spy.mockRestore();
+  });
+
+  it("still saves a named edit or a one-off", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { store, data } = seed();
+    data.transactions.push({ ...data.transactions[0], id: "x", recurrence: "once", merchant: "Spotify" });
+    const broken = withTransactions(store, { listSeries: async () => readFails });
+    // The carry after the save reads the series too, so a named edit into one reports that; the row still saves.
+    await updateTransaction(broken, USER, "x", edit("Netflix"));
+    expect(data.transactions.find((t) => t.id === "x")?.merchant).toBe("Netflix");
+    data.transactions.push({ ...data.transactions[0], id: "y", recurrence: "once", merchant: "Spotify" });
+    expect((await updateTransaction(broken, USER, "y", edit(null, { recurrence: "once" }))).ok).toBe(true);
+    spy.mockRestore();
+  });
+});

@@ -119,7 +119,9 @@ export async function updateTransaction(
   // within its own series is how a price rise is recorded.
   if (before.value && seriesKey(before.value) !== seriesKey(validated.fields) && unnamedRepeating(validated.fields)) {
     const rows = await store.transactions.listSeries([validated.fields]);
-    if (rows.ok && differsFromSeries(rows.value.filter((t) => t.id !== id), validated.fields)) {
+    // Can't tell whether it would merge two expenses, so don't save it unchecked.
+    if (!rows.ok) return failStore("updateTransaction", rows.error, MESSAGES);
+    if (differsFromSeries(rows.value.filter((t) => t.id !== id), validated.fields)) {
       return fail(UNNAMED_SERIES_MESSAGE);
     }
   }
