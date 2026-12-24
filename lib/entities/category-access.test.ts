@@ -20,28 +20,30 @@ const category = (user_id: string | null, is_preset: boolean): CategoryRecord =>
   color: "#111111",
 });
 
+const unavailable = { ok: false, error: { kind: "category-unavailable" } };
+
 describe("canUseCategory", () => {
   const store = createFixtureStore({ scenario: "full:categories" });
 
   it("allows a preset", async () => {
-    expect(await canUseCategory(store, USER_ID, "cat-food")).toBe(true);
+    expect(await canUseCategory(store, USER_ID, "cat-food")).toEqual({ ok: true, value: null });
   });
 
   it("allows the user's own category", async () => {
-    expect(await canUseCategory(store, USER_ID, "cat-fx-books")).toBe(true);
+    expect(await canUseCategory(store, USER_ID, "cat-fx-books")).toEqual({ ok: true, value: null });
   });
 
   it("rejects an id that doesn't exist", async () => {
-    expect(await canUseCategory(store, USER_ID, "cat-nope")).toBe(false);
+    expect(await canUseCategory(store, USER_ID, "cat-nope")).toEqual(unavailable);
   });
 
   it("rejects someone else's category even if the row comes back", async () => {
     const other = storeFinding({ ok: true, value: category(OTHER_USER_ID, false) });
-    expect(await canUseCategory(other, USER_ID, "c1")).toBe(false);
+    expect(await canUseCategory(other, USER_ID, "c1")).toEqual(unavailable);
   });
 
-  it("rejects when the lookup fails", async () => {
-    const broken = storeFinding({ ok: false, error: { kind: "failed", cause: new Error("boom") } });
-    expect(await canUseCategory(broken, USER_ID, "x")).toBe(false);
+  it("passes a failed lookup on", async () => {
+    const failed = { ok: false as const, error: { kind: "failed" as const, cause: new Error("boom") } };
+    expect(await canUseCategory(storeFinding(failed), USER_ID, "x")).toEqual(failed);
   });
 });

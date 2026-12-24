@@ -83,6 +83,12 @@ describe("transaction writes", () => {
     expect(result).toEqual({ ok: false, error: CATEGORY_UNAVAILABLE_MESSAGE });
   });
 
+  it("reports a failed category read as a failure, not an unavailable category", async () => {
+    const store = rejecting({ kind: "row-limit" });
+    store.categories.find = async () => ({ ok: false, error: { kind: "failed", cause: new Error("boom") } });
+    expect(await createTransaction(store, USER_ID, expense)).toEqual({ ok: false, error: GENERIC_ERROR });
+  });
+
   it("maps the row cap and the ownership rejection to their own messages", async () => {
     const capped = await createTransaction(rejecting({ kind: "row-limit" }), USER_ID, expense);
     expect(capped).toEqual({

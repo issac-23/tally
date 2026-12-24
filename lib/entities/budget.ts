@@ -2,7 +2,7 @@
 
 import { positiveMoney } from "@/lib/utils/fields";
 import { MAX_BUDGETS, rowLimitMessage } from "@/lib/utils/limits";
-import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
+import { canUseCategory } from "./category-access";
 import { fail, failStore, ok, PAGES, type Store, type WriteResult } from "./write";
 
 const MESSAGES = {
@@ -29,9 +29,8 @@ export async function setBudget(
   const money = positiveMoney(amount);
   if (!money.ok) return fail(money.error);
 
-  if (!(await canUseCategory(store, userId, categoryId))) {
-    return fail(CATEGORY_UNAVAILABLE_MESSAGE);
-  }
+  const usable = await canUseCategory(store, userId, categoryId);
+  if (!usable.ok) return failStore("setBudget", usable.error, MESSAGES);
 
   const saved = await store.budgets.set(userId, categoryId, money.value);
   if (!saved.ok) return failStore("setBudget", saved.error, MESSAGES);
