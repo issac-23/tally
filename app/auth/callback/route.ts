@@ -23,6 +23,7 @@ export async function GET(request: Request) {
       response.cookies.delete(DEMO_COOKIE);
       return response;
     }
+    console.error("auth callback exchange failed:", error);
   }
 
   // Something went wrong — send them home with an error flag
