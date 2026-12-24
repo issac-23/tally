@@ -34,7 +34,7 @@ import {
   validateTransactionInput,
   type TransactionFields,
 } from "@/lib/utils/transaction-input";
-import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
+import { canUseCategory } from "./category-access";
 import { seriesHead } from "./series";
 import { carryStops } from "./transaction";
 import { failStore, type Store } from "./write";
@@ -184,9 +184,8 @@ export async function importTransactions(
   const checked = new Set<string>();
   for (const row of toAdd) {
     if (checked.has(row.category_id)) continue;
-    if (!(await canUseCategory(store, userId, row.category_id))) {
-      return stop(row.line, CATEGORY_UNAVAILABLE_MESSAGE);
-    }
+    const usable = await canUseCategory(store, userId, row.category_id);
+    if (!usable.ok) return stop(row.line, readFailed("importTransactions category", usable.error).error);
     checked.add(row.category_id);
   }
 

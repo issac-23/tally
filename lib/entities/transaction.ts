@@ -16,7 +16,7 @@ import {
   type TransactionInput,
 } from "@/lib/utils/transaction-input";
 import { stored, type StoreError, type StoreResult, type TransactionRecord } from "@/lib/store/types";
-import { canUseCategory, CATEGORY_UNAVAILABLE_MESSAGE } from "./category-access";
+import { canUseCategory } from "./category-access";
 import { seriesHead, seriesRetag, seriesWrites, standsFor, type EndsOnWrite, type SeriesChange } from "./series";
 import { fail, failStore, logStoreError, ok, PAGES, type Store, type WriteResult } from "./write";
 
@@ -65,9 +65,8 @@ export async function createTransaction(
   const validated = validate(input);
   if (!validated.ok) return fail(validated.error);
 
-  if (!(await canUseCategory(store, userId, validated.fields.category_id))) {
-    return fail(CATEGORY_UNAVAILABLE_MESSAGE);
-  }
+  const usable = await canUseCategory(store, userId, validated.fields.category_id);
+  if (!usable.ok) return failStore("createTransaction", usable.error, MESSAGES);
 
   // Read before adding: add doesn't say which row it made.
   const series = validated.fields.recurrence === "once" ? null : await store.transactions.listSeries([validated.fields]);
@@ -108,9 +107,8 @@ export async function updateTransaction(
   const validated = validate(input);
   if (!validated.ok) return fail(validated.error);
 
-  if (!(await canUseCategory(store, userId, validated.fields.category_id))) {
-    return fail(CATEGORY_UNAVAILABLE_MESSAGE);
-  }
+  const usable = await canUseCategory(store, userId, validated.fields.category_id);
+  if (!usable.ok) return failStore("updateTransaction", usable.error, MESSAGES);
 
   const before = await store.transactions.get(userId, id);
   if (!before.ok) return failStore("updateTransaction", before.error, MESSAGES);
