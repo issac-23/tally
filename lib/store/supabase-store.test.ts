@@ -56,6 +56,83 @@ describe("toStoreError", () => {
   });
 });
 
+/**
+ * A client over `total` made-up transactions that answers each range the way
+ * PostgREST does: no more than 1000 rows, and a count when one is asked for.
+ * `depth` is how many waits in a row the caller had to make.
+ */
+function paging(total: number, { counts = true, fail = -1 } = {}) {
+  const pages: number[] = [];
+  let depth = 0;
+  const client = {
+    from: () => {
+      let count = false;
+      const query = {
+        select: (_columns: string, options?: { count?: string }) => ((count = !!options?.count), query),
+        order: () => query,
+        async range(from: number, to: number) {
+          pages.push(from / 1000);
+          const wave = depth + 1;
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          depth = wave;
+          if (from / 1000 === fail) return { data: null, error: { message: "connection dropped" } };
+          const size = Math.max(0, Math.min(to + 1, total) - from);
+          return {
+            data: Array.from({ length: size }, (_, i) => ({ id: String(from + i), amount: 1, date: "2026-05-15" })),
+            error: null,
+            count: count && counts ? total : null,
+          };
+        },
+      };
+      return query;
+    },
+  };
+  return { client: client as unknown as SupabaseClient, pages, depth: () => depth };
+}
+
+/*
+ * How reading the pages at once could go wrong: rows out of order or missing;
+ * a failed page passed off as a complete list (the import would then add its
+ * rows again as new); a request per possible page for a small account; a row
+ * past the count left out; more rows than the cap reported as complete.
+ */
+describe("reading every transaction", () => {
+  it.each([
+    [0, 1, 1],
+    [999, 1, 1],
+    [2500, 3, 2],
+    [10_000, 11, 3],
+    [10_001, 11, 2],
+  ])("reads %i rows in %i requests, %i deep, in order", async (total, requests, depth) => {
+    const fake = paging(total);
+    const result = await createSupabaseStore(fake.client).transactions.listAll();
+    if (!result.ok) throw new Error("expected rows");
+    expect(result.value.map((t) => t.id)).toEqual(Array.from({ length: total }, (_, i) => String(i)));
+    expect(fake.pages).toHaveLength(requests);
+    expect(fake.depth()).toBe(depth);
+  });
+
+  it("reads page by page when no count comes back", async () => {
+    const fake = paging(2500, { counts: false });
+    const result = await createSupabaseStore(fake.client).transactions.listAll();
+    expect(result.ok && result.value.length).toBe(2500);
+    expect(fake.pages).toEqual([0, 1, 2]);
+  });
+
+  it("fails the whole read when one page fails", async () => {
+    for (const fail of [0, 1, 5, 9]) {
+      const fake = paging(9500, { fail });
+      expect((await createSupabaseStore(fake.client).transactions.listAll()).ok, `page ${fail}`).toBe(false);
+    }
+  });
+
+  it("fails rather than return part of a list longer than it will read", async () => {
+    const fake = paging(11_500);
+    expect((await createSupabaseStore(fake.client).transactions.listAll()).ok).toBe(false);
+    expect(fake.pages).toHaveLength(11);
+  });
+});
+
 describe("the Supabase store", () => {
   it("narrows a joined category whether PostgREST wraps it or not", async () => {
     const category = { id: "c1", name: "Food", icon: "utensils", color: "#fff" };
