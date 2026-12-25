@@ -580,8 +580,6 @@ export function createMemoryStore(options: MemoryOptions): Store {
           return stored(undefined);
         }),
 
-      addMany: (userId, rows) => write(userId, () => insertAll(userId, rows)),
-
       // One synchronous step, as the database function is one locked step: the
       // count and the insert can't be split by another request.
       addMissing: (userId, rows) =>

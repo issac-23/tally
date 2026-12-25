@@ -163,14 +163,12 @@ export interface Store {
     listRecent(count: number): Promise<StoreResult<TransactionRecord[]>>;
     get(userId: string, id: string): Promise<StoreResult<TransactionRecord | null>>;
     add(userId: string, fields: TransactionFields): Promise<StoreResult<void>>;
-    /** All of the rows in one write, or none of them when it fails. */
-    addMany(userId: string, rows: TransactionFields[]): Promise<StoreResult<void>>;
     /**
      * The import's insert. In one step that no other write of the user's can
      * interleave with, each row is stored only while the user holds fewer
      * than its `target` expenses with the same key (lib/utils/expense-key.ts);
      * rows after that are skipped. A rejected row fails the chunk and stores
-     * none of it, as addMany does.
+     * none of it.
      */
     addMissing(userId: string, rows: MissingRow[]): Promise<StoreResult<{ added: number; skipped: number }>>;
     /** False when no expense of the user's has that id. */
