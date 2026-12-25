@@ -103,18 +103,10 @@ export async function loadFinancialPicture(
   timeZone?: string
 ): Promise<FinancialPictureResult> {
   const todayKey = today(now, timeZone);
-  const profile = await store.profiles.get(userId);
-  if (!profile.ok) {
-    // Not `needs-onboarding`: an onboarded user whose profile read fails
-    // would be bounced into a flow that rejects them.
-    console.error("loadFinancialPicture failed:", profile.error);
-    return { status: "unavailable" };
-  }
-  if (!profile.value?.onboarded) {
-    return { status: "needs-onboarding" };
-  }
 
-  const [income, recurring, window, recent, budgets] = await Promise.all([
+  const [profile, income, recurring, window, recent, budgets] = await Promise.all([
+    // With the rest, not before them: only someone yet to onboard wastes them.
+    store.profiles.get(userId),
     // Every source, not just the ones paying right now — a raise that starts
     // in three months still belongs in the projection.
     store.incomeSources.list(),
@@ -129,6 +121,16 @@ export async function loadFinancialPicture(
     // and nothing else, unlike the reads above.
     store.budgets.list().catch((cause: unknown) => storeFailed({ kind: "failed", cause })),
   ]);
+
+  if (!profile.ok) {
+    // Not `needs-onboarding`: an onboarded user whose profile read fails
+    // would be bounced into a flow that rejects them.
+    console.error("loadFinancialPicture failed:", profile.error);
+    return { status: "unavailable" };
+  }
+  if (!profile.value?.onboarded) {
+    return { status: "needs-onboarding" };
+  }
 
   if (!income.ok || !recurring.ok || !window.ok || !recent.ok) {
     const failed = [income, recurring, window, recent].find((r) => !r.ok);
