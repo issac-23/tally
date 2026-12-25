@@ -183,7 +183,7 @@ describe("triggers the memory store re-implements", () => {
   function triggers(): string[] {
     const found: string[] = [];
     const pattern =
-      /create trigger \w+\s+(?:before|after) [\w ]+ on (?:public|auth)\.(\w+)\s+for each row\s+execute (?:function|procedure) (?:public\.)?(\w+)\(/g;
+      /create trigger \w+\s+(?:before|after) [\w ]+ on (?:public|auth)\.(\w+)\s+(?:referencing new table as \w+\s+)?for each (?:row|statement)\s+execute (?:function|procedure) (?:public\.)?(\w+)\(/g;
     for (const file of readdirSync(DIR).filter((name) => /^\d{3}_.*\.sql$/.test(name))) {
       for (const [, table, fn] of migration(file.slice(0, 3)).matchAll(pattern)) found.push(`${table}:${fn}`);
     }
@@ -204,6 +204,7 @@ describe("triggers the memory store re-implements", () => {
         "profiles:set_updated_at",
         "transactions:enforce_category_ownership",
         "transactions:enforce_row_cap",
+        "transactions:enforce_row_cap_once",
         "users:handle_new_user",
       ]
     );
@@ -265,5 +266,67 @@ describe("migration 016 (import_transactions_chunk) against 008 and the app", ()
   it("is callable by signed-in users only", () => {
     expect(sql016).toMatch(/revoke execute on function public\.import_transactions_chunk\(uuid, jsonb\) from public, anon/);
     expect(sql016).toMatch(/grant execute on function public\.import_transactions_chunk\(uuid, jsonb\) to authenticated/);
+  });
+});
+
+/*
+ * 017 replaces 016's function and 008's transactions cap. Ways it could go
+ * wrong: the cap moves, stops being enforced, or raises text the store can't
+ * map; the lock differs from the other writers'; a part of the expense key, the
+ * session check or the grants is lost in the rewrite.
+ */
+describe("migration 017 (one insert per import chunk) against 008, 016 and the app", () => {
+  const sql017 = migration("017");
+
+  it("swaps the per-row cap on transactions for one check per statement, at the same cap", () => {
+    expect(sql017).toMatch(/drop trigger if exists transactions_row_cap on public\.transactions/);
+    const cap = capture(
+      sql017,
+      /create trigger transactions_row_cap\s+after insert on public\.transactions\s+referencing new table as inserted\s+for each statement\s+execute function public\.enforce_row_cap_once\((\d+)\)/
+    );
+    expect(Number(cap)).toBe(MAX_TRANSACTIONS);
+    // The rows are already in when it counts, so the cap itself is allowed.
+    expect(sql017).toMatch(/if total > cap then/);
+  });
+
+  it("raises the message the store maps to row-limit", () => {
+    const message = capture(sql017, /raise exception '(row limit reached[^']*)'/);
+    expect(message).toBe(capture(migration("008"), /raise exception '(row limit reached[^']*)'/));
+    expect(sql017).toMatch(/errcode = 'check_violation'/);
+    expect(toStoreError({ code: "23514", message })).toEqual({ kind: "row-limit" });
+  });
+
+  it("takes the lock every other write of the user's expenses takes", () => {
+    expect(sql017).toMatch(/pg_advisory_xact_lock\(hashtext\(tg_table_name\), hashtext\(owner::text\)\)/);
+    expect(sql017).toMatch(/pg_advisory_xact_lock\(hashtext\('transactions'\), hashtext\(p_user_id::text\)\)/);
+  });
+
+  it("keeps 016's key, session check, caller rights and grants", () => {
+    for (const part of [
+      "t.user_id = p_user_id",
+      "t.date = r.date",
+      "t.amount = r.amount",
+      "t.category_id is not distinct from r.category_id",
+      "coalesce(t.description, '')",
+      "lower(btrim(coalesce(t.merchant, ''), E' \\t\\n\\r'))",
+      "t.recurrence = coalesce(r.recurrence, 'once')",
+      "security invoker",
+      "revoke execute on function public.import_transactions_chunk(uuid, jsonb) from public, anon",
+      "grant execute on function public.import_transactions_chunk(uuid, jsonb) to authenticated",
+    ]) {
+      expect(sql017).toContain(part);
+    }
+    expect(sql017).not.toMatch(/security definer/);
+    const guard = sql017.indexOf("p_user_id is distinct from auth.uid()");
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(sql017.indexOf("hashtext('transactions')"));
+  });
+});
+
+describe("the README's migration list", () => {
+  it("names every migration, in order", () => {
+    const readme = readFileSync(path.resolve(__dirname, "../../README.md"), "utf8");
+    const listed = Array.from(readme.matchAll(/^\d+\. `(\d{3}_\w+\.sql)`/gm), (m) => m[1]);
+    expect(listed).toEqual(readdirSync(DIR).filter((name) => name.endsWith(".sql")).sort());
   });
 });
