@@ -106,6 +106,8 @@ async function plan(store: Store, text: string) {
   const today = latestDayOnEarth();
   const rejected = [...file.rejected];
   const toAdd: ImportPreviewRow[] = [];
+  // Every valid row's stop, duplicates too: a re-run must finish a stop that failed.
+  const fileStops: ImportPreviewRow[] = [];
   let duplicates = 0;
   for (const row of file.rows) {
     const validated = validateTransactionInput(row.input, today);
@@ -115,6 +117,9 @@ async function plan(store: Store, text: string) {
     }
     const key = sameExpenseKey(validated.fields);
     const left = unclaimed.get(key) ?? 0;
+    if (row.endsOn && validated.fields.recurrence !== "once") {
+      fileStops.push({ ...validated.fields, line: row.line, categoryName: row.categoryName, endsOn: row.endsOn });
+    }
     if (left > 0) {
       unclaimed.set(key, left - 1);
       duplicates++;
@@ -130,7 +135,7 @@ async function plan(store: Store, text: string) {
       error: `${rowLimitMessage(MAX_TRANSACTIONS, "expenses")} This file would add ${toAdd.length} to the ${existing.value.length} you have.`,
     };
   }
-  return { ok: true as const, toAdd, duplicates, rejected, stored };
+  return { ok: true as const, toAdd, fileStops, duplicates, rejected, stored };
 }
 
 /** What importing `text` would do. Writes nothing. */
@@ -159,7 +164,7 @@ export async function importTransactions(
   if (!planned.ok) {
     return { ok: false, added: 0, duplicates: 0, rejected: [], error: planned.error };
   }
-  const { toAdd, rejected, stored } = planned;
+  const { toAdd, fileStops, rejected, stored } = planned;
   let duplicates = planned.duplicates;
 
   let added = 0;
@@ -236,23 +241,24 @@ export async function importTransactions(
       touched.forEach((key, n) => stops.set(key, holders[n]));
       if (failed) carryFailed = true;
     }
+  }
 
-    // The stops the file itself carries, for series the store hadn't stopped.
-    // Only onto the row that is the series' newest, so an older export never
-    // stops a series the user has kept logging.
-    const fileStops = chunk.filter((r) => r.endsOn && r.recurrence !== "once" && !stops.has(seriesKey(r)));
-    if (fileStops.length > 0) {
-      const now = await store.transactions.listRecurring();
-      if (!now.ok) {
-        carryFailed = true;
-      } else {
-        for (const r of fileStops) {
-          const head = seriesHead(now.value, r);
-          if (!head || head.ends_on || head.date !== r.date) continue;
-          const set = await store.transactions.setEndsOn(userId, head.id, r.endsOn);
-          if (!set.ok || !set.value) carryFailed = true;
-          else head.ends_on = r.endsOn;
-        }
+  // The stops the file itself carries, for series the store hadn't stopped, once
+  // every row is in so the series' newest row is its head, however the file is
+  // ordered. Only onto that newest row, so an older export never stops a series
+  // the user has kept logging.
+  const pending = fileStops.filter((r) => !stops.has(seriesKey(r)));
+  if (pending.length > 0) {
+    const now = await store.transactions.listRecurring();
+    if (!now.ok) {
+      carryFailed = true;
+    } else {
+      for (const r of pending) {
+        const head = seriesHead(now.value, r);
+        if (!head || head.ends_on || head.date !== r.date) continue;
+        const set = await store.transactions.setEndsOn(userId, head.id, r.endsOn!);
+        if (!set.ok || !set.value) carryFailed = true;
+        else head.ends_on = r.endsOn;
       }
     }
   }
