@@ -9,6 +9,15 @@
 
 import { describeMonths } from "./calendar";
 
+/** Round up to 1, 2 or 5 times a power of ten. */
+function roundUp(target: number): number {
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  for (const step of [1, 2, 5]) {
+    if (step * magnitude >= target) return step * magnitude;
+  }
+  return 10 * magnitude;
+}
+
 /**
  * Upper bound for the spending slider.
  *
@@ -21,26 +30,12 @@ export function sliderCeiling(
   monthlySpend: number,
   monthlySalary: number
 ): number {
-  const target = Math.max(monthlySpend * 2, monthlySalary * 1.5, 500);
-  const magnitude = 10 ** Math.floor(Math.log10(target));
-
-  for (const step of [1, 2, 5, 10]) {
-    const candidate = step * magnitude;
-    if (candidate >= target) return candidate;
-  }
-  return 10 * magnitude;
+  return roundUp(Math.max(monthlySpend * 2, monthlySalary * 1.5, 500));
 }
 
 /** Step size that gives the slider ~100 stops on a round number. */
 export function sliderStep(ceiling: number): number {
-  const raw = ceiling / 100;
-  const magnitude = 10 ** Math.floor(Math.log10(raw));
-
-  for (const step of [1, 2, 5, 10]) {
-    const candidate = step * magnitude;
-    if (candidate >= raw) return candidate;
-  }
-  return 10 * magnitude;
+  return roundUp(ceiling / 100);
 }
 
 /**

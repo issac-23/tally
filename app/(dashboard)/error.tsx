@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import { ErrorPanel } from "@/components/ui/error-panel";
+import { ErrorBoundaryPanel } from "@/components/ui/error-boundary-panel";
 
 /**
  * Covers every signed-in screen. Almost always a Supabase query that
@@ -18,27 +17,13 @@ export default function DashboardError({
   // coming back needs.
   unstable_retry: () => void;
 }) {
-  // The screen deliberately doesn't show the message, so without this the
-  // only copy of it is gone.
-  useEffect(() => {
-    console.error("[tally] dashboard render failed", error);
-  }, [error]);
-
   return (
-    <main className="px-6 py-20">
-      <ErrorPanel
-        title="We couldn't load your numbers"
-        message="Something went wrong reading your account. Your data is fine. The problem is in reaching it."
-        digest={error.digest}
-      >
-        <button
-          type="button"
-          onClick={() => unstable_retry()}
-          className="btn-primary px-4 py-2 text-sm"
-        >
-          Try again
-        </button>
-      </ErrorPanel>
-    </main>
+    <ErrorBoundaryPanel
+      tag="dashboard render failed"
+      title="We couldn't load your numbers"
+      message="Something went wrong reading your account. Your data is fine. The problem is in reaching it."
+      error={error}
+      retry={unstable_retry}
+    />
   );
 }
