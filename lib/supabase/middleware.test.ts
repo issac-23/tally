@@ -28,7 +28,7 @@ describe("updateSession", () => {
     supabase.user = null;
     supabase.createServerClient.mockReset();
     supabase.createServerClient.mockImplementation(() => ({
-      auth: { getUser: async () => ({ data: { user: supabase.user } }) },
+      auth: { getClaims: async () => ({ data: supabase.user && { claims: { sub: supabase.user.id } } }) },
     }));
   });
 
