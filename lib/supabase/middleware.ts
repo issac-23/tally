@@ -73,7 +73,12 @@ export async function updateSession(request: NextRequest) {
   // the route: a session revoked before its token expires gets past here and
   // is caught by getUser in resolveSession. A project still signing with a
   // shared secret can't be checked locally, so there getClaims asks the server.
-  const { data: session } = await supabase.auth.getClaims();
+  // getClaims can throw (not return an error) on an unusable key, so ask the
+  // server instead of failing every request.
+  const session = await supabase.auth
+    .getClaims()
+    .then(({ data }) => data)
+    .catch(async () => (await supabase.auth.getUser()).data.user);
 
   // Protect signed-in routes: redirect unauthenticated users to home. A
   // demo visitor whose Supabase cookie has gone stale is let through, to

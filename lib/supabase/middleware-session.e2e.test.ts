@@ -106,4 +106,22 @@ describe("the proxy's session check", () => {
     answers["/auth/v1/.well-known/jwks.json"] = () => json({ msg: "down" }, 500);
     expect(letIn(await visit(token(3600)))).toBe(false);
   });
+
+  it.each([
+    ["the connection fails", () => Promise.reject(new TypeError("fetch failed"))],
+    ["the answer isn't JSON", () => Promise.resolve(new Response("<html>", { status: 200 }))],
+  ])("sends the visitor home when %s while reading the signing keys", async (_name, fail) => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+      String(input instanceof Request ? input.url : input).includes("jwks") ? fail() : json({ id: "u1" })
+    );
+    expect(letIn(await visit(token(3600)))).toBe(false);
+  });
+
+  it("asks the auth server when a signing key can't be used, rather than throwing", async () => {
+    const bad = { kid: "k1", kty: "EC", crv: "P-256", alg: "ES256", x: "!", y: "!" };
+    answers["/auth/v1/.well-known/jwks.json"] = () => json({ keys: [bad] });
+    expect(letIn(await visit(token(3600)))).toBe(true);
+    answers["/auth/v1/user"] = () => json({ error_code: "bad_jwt", msg: "invalid JWT" }, 403);
+    expect(letIn(await visit(token(3600)))).toBe(false);
+  });
 });
