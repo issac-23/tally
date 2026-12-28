@@ -148,6 +148,19 @@ function csv(...lines: string[]) {
   return [HEADER, ...lines].join("\n");
 }
 
+/** Two copies of one row and a second row: the file the race tests import. */
+const RACE_FILE = csv(
+  "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+  "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
+  "2024-03-08,9.00,Food,Gym,,once"
+);
+/** What "another request" imports mid-race: the file minus its repeated row. */
+const OTHER_REQUEST_FILE = () =>
+  csv("2024-03-07,3.50,Food,Blue Bottle,Coffee,once", "2024-03-08,9.00,Food,Gym,,once");
+/** Identical rows spanning more than one chunk. */
+const BIG_FILE = () =>
+  csv(...Array.from({ length: IMPORT_CHUNK_SIZE + 100 }, () => "2024-03-07,3.50,Food,Blue Bottle,Coffee,once"));
+
 beforeEach(() => {
   mocks.revalidatePath.mockClear();
   mocks.getSignedIn.mockReset().mockResolvedValue(null);
@@ -335,24 +348,18 @@ function racing(inner: Store, beforeInsert: () => Promise<unknown>): Store {
 }
 
 describe("imports racing each other (#301)", () => {
-  const file = csv(
-    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
-    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
-    "2024-03-08,9.00,Food,Gym,,once"
-  );
-
   it("skips every row of the same file the second time it runs, repeated rows included", async () => {
     const target = store(TARGET_CATEGORIES);
-    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 3, duplicates: 0, rejected: [] });
-    expect(await importTransactions(target, USER, file)).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
+    expect(await importTransactions(target, USER, RACE_FILE)).toEqual({ ok: true, added: 3, duplicates: 0, rejected: [] });
+    expect(await importTransactions(target, USER, RACE_FILE)).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
     expect(await all(target)).toHaveLength(3);
   });
 
   it("skips rows another request stored after this import's plan", async () => {
     const target = store(TARGET_CATEGORIES);
-    const raced = racing(target, () => importTransactions(target, USER, file));
+    const raced = racing(target, () => importTransactions(target, USER, RACE_FILE));
 
-    const result = await importTransactions(raced, USER, file);
+    const result = await importTransactions(raced, USER, RACE_FILE);
     expect(result).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
     expect(await all(target)).toHaveLength(3);
   });
@@ -360,16 +367,16 @@ describe("imports racing each other (#301)", () => {
   it("adds only what the other request did not, and the counts add up", async () => {
     const target = store(TARGET_CATEGORIES);
     const raced = racing(target, () =>
-      importTransactions(target, USER, csv("2024-03-07,3.50,Food,Blue Bottle,Coffee,once", "2024-03-08,9.00,Food,Gym,,once"))
+      importTransactions(target, USER, OTHER_REQUEST_FILE())
     );
 
-    const result = await importTransactions(raced, USER, file);
+    const result = await importTransactions(raced, USER, RACE_FILE);
     expect(result).toEqual({ ok: true, added: 1, duplicates: 2, rejected: [] });
     expect(shape(await all(target)).map((t) => t.merchant)).toEqual(["Blue Bottle", "Blue Bottle", "Gym"]);
   });
 
   it("keeps identical rows that fall in different chunks", async () => {
-    const same = csv(...Array.from({ length: IMPORT_CHUNK_SIZE + 100 }, () => "2024-03-07,3.50,Food,Blue Bottle,Coffee,once"));
+    const same = BIG_FILE();
     const target = store(TARGET_CATEGORIES);
     const result = await importTransactions(target, USER, same);
     expect(result).toEqual({ ok: true, added: IMPORT_CHUNK_SIZE + 100, duplicates: 0, rejected: [] });
@@ -414,22 +421,16 @@ function racingAtInsert(inner: Store, beforeInsert: () => Promise<unknown>): Sto
  *  - a failed write reports skipped rows as added.
  */
 describe("imports racing at the write (#301)", () => {
-  const file = csv(
-    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
-    "2024-03-07,3.50,Food,Blue Bottle,Coffee,once",
-    "2024-03-08,9.00,Food,Gym,,once"
-  );
-
   it("skips rows another request stored between the re-read and the insert", async () => {
     const target = store(TARGET_CATEGORIES);
-    const raced = racingAtInsert(target, () => importTransactions(target, USER, file));
-    expect(await importTransactions(raced, USER, file)).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
+    const raced = racingAtInsert(target, () => importTransactions(target, USER, RACE_FILE));
+    expect(await importTransactions(raced, USER, RACE_FILE)).toEqual({ ok: true, added: 0, duplicates: 3, rejected: [] });
     expect(await all(target)).toHaveLength(3);
   });
 
   it("holds each row once when two imports run at the same time", async () => {
     const target = store(TARGET_CATEGORIES);
-    const [a, b] = await Promise.all([importTransactions(target, USER, file), importTransactions(target, USER, file)]);
+    const [a, b] = await Promise.all([importTransactions(target, USER, RACE_FILE), importTransactions(target, USER, RACE_FILE)]);
     expect(await all(target)).toHaveLength(3);
     expect(a.ok && b.ok).toBe(true);
     expect(a.added + b.added).toBe(3);
@@ -437,8 +438,8 @@ describe("imports racing at the write (#301)", () => {
     expect(b.added + b.duplicates).toBe(3);
   });
 
-  it("holds identical rows once per copy in the file when two big imports run at the same time", async () => {
-    const same = csv(...Array.from({ length: IMPORT_CHUNK_SIZE + 100 }, () => "2024-03-07,3.50,Food,Blue Bottle,Coffee,once"));
+  it("holds identical rows once per copy in the RACE_FILE when two big imports run at the same time", async () => {
+    const same = BIG_FILE();
     const target = store(TARGET_CATEGORIES);
     const [a, b] = await Promise.all([importTransactions(target, USER, same), importTransactions(target, USER, same)]);
     expect(await all(target)).toHaveLength(IMPORT_CHUNK_SIZE + 100);
@@ -450,8 +451,8 @@ describe("imports racing at the write (#301)", () => {
   it("adds only the rows the other request left, counting the rest as duplicates", async () => {
     const target = store(TARGET_CATEGORIES);
     const other = () =>
-      importTransactions(target, USER, csv("2024-03-07,3.50,Food,Blue Bottle,Coffee,once", "2024-03-08,9.00,Food,Gym,,once"));
-    const result = await importTransactions(racingAtInsert(target, other), USER, file);
+      importTransactions(target, USER, OTHER_REQUEST_FILE());
+    const result = await importTransactions(racingAtInsert(target, other), USER, RACE_FILE);
     expect(result).toEqual({ ok: true, added: 1, duplicates: 2, rejected: [] });
     expect(await all(target)).toHaveLength(3);
   });
@@ -460,7 +461,7 @@ describe("imports racing at the write (#301)", () => {
     const theirs = { ...row({ date: "2024-03-07", amount: 3.5, category_id: "food", merchant: "Blue Bottle", description: "Coffee" }), user_id: "someone-else" };
     const target = store(TARGET_CATEGORIES, [theirs]);
     const raced = racingAtInsert(target, async () => {});
-    expect(await importTransactions(raced, USER, file)).toEqual({ ok: true, added: 3, duplicates: 0, rejected: [] });
+    expect(await importTransactions(raced, USER, RACE_FILE)).toEqual({ ok: true, added: 3, duplicates: 0, rejected: [] });
     expect(await all(target)).toHaveLength(3);
   });
 

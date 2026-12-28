@@ -135,7 +135,9 @@ export function createSupabaseStore(client: SupabaseClient): Store {
   }
 
   /**
-   * Run a list query a page at a time until a short page comes back.
+   * Run a list query in pages until a short page comes back. When the first
+   * page brings a count (listAll asks for one), the pages it promises are read
+   * at once; without one, a page at a time.
    *
    * PostgREST truncates a response at the project's `max_rows` with no
    * warning, and the per-user cap is 10,000 rows. `build` makes a fresh query
@@ -143,18 +145,32 @@ export function createSupabaseStore(client: SupabaseClient): Store {
    * something unique so pages neither skip nor repeat a row.
    */
   async function pagedRows<T>(
-    build: () => {
-      range(from: number, to: number): PromiseLike<{ data: unknown; error: DbError | null }>;
+    build: (count?: "exact") => {
+      range(
+        from: number,
+        to: number
+      ): PromiseLike<{ data: unknown; error: DbError | null; count?: number | null }>;
     },
     narrow: (row: Row) => T
   ): Promise<StoreResult<T[]>> {
     const all: T[] = [];
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const from = page * PAGE_SIZE;
-      const result = await rows(build().range(from, from + PAGE_SIZE - 1), narrow);
-      if (!result.ok) return result;
-      all.push(...result.value);
-      if (result.value.length < PAGE_SIZE) return stored(all);
+    let promised = 1;
+    for (let page = 0; page < MAX_PAGES; ) {
+      const until = Math.max(page + 1, Math.min(promised, MAX_PAGES));
+      const batch = [];
+      for (; page < until; page++) {
+        const from = page * PAGE_SIZE;
+        batch.push(build(page === 0 ? "exact" : undefined).range(from, from + PAGE_SIZE - 1));
+      }
+      let last = 0;
+      for (const answer of await Promise.all(batch)) {
+        if (answer.error) return failure(answer.error);
+        const read = Array.isArray(answer.data) ? (answer.data as Row[]).map(narrow) : [];
+        all.push(...read);
+        last = read.length;
+        if (answer.count) promised = Math.ceil(answer.count / PAGE_SIZE);
+      }
+      if (last < PAGE_SIZE) return stored(all);
     }
     // Still a full page at the limit: what was read may not be all of it, so
     // don't pass it off as complete. Exactly MAX_PAGES full pages lands here
@@ -330,9 +346,9 @@ export function createSupabaseStore(client: SupabaseClient): Store {
     transactions: {
       listAll() {
         return pagedRows(
-          () =>
+          (count) =>
             orderNewestFirst(
-              client.from("transactions").select(TRANSACTION_COLUMNS)
+              client.from("transactions").select(TRANSACTION_COLUMNS, { count })
             ),
           toTransaction
         );

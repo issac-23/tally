@@ -3,7 +3,7 @@
  * No side effects, no Supabase, fully unit-testable.
  */
 
-import { today, windowStart } from "./calendar";
+import { formatMonthKey, today, windowStart } from "./calendar";
 import { CATEGORY_NEUTRAL, CATEGORY_PALETTE } from "./category-palette";
 
 interface CategoryRef {
@@ -131,13 +131,9 @@ export function groupByMonth<T extends { date: string; amount: number | string }
     const key = t.date.slice(0, 7); // YYYY-MM
     let group = groups.get(key);
     if (!group) {
-      const [y, m] = key.split("-").map(Number);
       group = {
         key,
-        label: new Date(y, m - 1, 1).toLocaleDateString("en-US", {
-          month: "long",
-          year: "numeric",
-        }),
+        label: formatMonthKey(key),
         total: 0,
         transactions: [],
       };

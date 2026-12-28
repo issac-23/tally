@@ -25,9 +25,11 @@ export interface TransactionRowData {
 
 interface TransactionRowProps {
   transaction: TransactionRowData;
+  /** False in a long list, where every row's edit page would be fetched as it scrolls past. */
+  prefetchEdit?: boolean;
 }
 
-export function TransactionRow({ transaction: t }: TransactionRowProps) {
+export function TransactionRow({ transaction: t, prefetchEdit = true }: TransactionRowProps) {
   // Not `new Date(t.date)`: a bare YYYY-MM-DD parses as UTC midnight and
   // reads as the day before anywhere west of Greenwich.
   const dateLabel = formatDayKey(t.date);
@@ -91,6 +93,7 @@ export function TransactionRow({ transaction: t }: TransactionRowProps) {
       <div className="contents">
         <Link
           href={`/transactions/${t.id}/edit`}
+          prefetch={prefetchEdit ? null : false}
           aria-label={`Edit ${primary === "—" ? "expense" : primary}`}
           title="Edit"
           className="touch-target inline-flex items-center justify-center rounded p-2 sm:-mr-4 text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-foreground)]"

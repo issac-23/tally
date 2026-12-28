@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import { ErrorPanel } from "@/components/ui/error-panel";
+import { ErrorBoundaryPanel } from "@/components/ui/error-boundary-panel";
 
 /**
  * Onboarding sits outside the (dashboard) group, so the boundary there
@@ -15,25 +14,13 @@ export default function OnboardingError({
   error: Error & { digest?: string };
   unstable_retry: () => void;
 }) {
-  useEffect(() => {
-    console.error("[tally] onboarding render failed", error);
-  }, [error]);
-
   return (
-    <main className="px-6 py-20">
-      <ErrorPanel
-        title="We couldn't start setting you up"
-        message="Something went wrong setting up your account. Nothing has been saved yet."
-        digest={error.digest}
-      >
-        <button
-          type="button"
-          onClick={() => unstable_retry()}
-          className="btn-primary px-4 py-2 text-sm"
-        >
-          Try again
-        </button>
-      </ErrorPanel>
-    </main>
+    <ErrorBoundaryPanel
+      tag="onboarding render failed"
+      title="We couldn't start setting you up"
+      message="Something went wrong setting up your account. Nothing has been saved yet."
+      error={error}
+      retry={unstable_retry}
+    />
   );
 }

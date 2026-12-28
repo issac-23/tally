@@ -154,7 +154,7 @@ export function TransactionBrowser({ transactions }: TransactionBrowserProps) {
                   key={t.id}
                   className={i > 0 ? "border-t border-[var(--color-border)]" : ""}
                 >
-                  <TransactionRow transaction={t} />
+                  <TransactionRow transaction={t} prefetchEdit={false} />
                 </li>
               ))}
             </ul>

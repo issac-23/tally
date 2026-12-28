@@ -1,3 +1,15 @@
+// Shared: building one takes about a hundred times as long as using it, and
+// a list formats an amount per row on every render.
+const usd = (digits: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+const WITH_CENTS = usd(2);
+const WHOLE_DOLLARS = usd(0);
+
 /**
  * Format a number as USD. Defaults to no cents for amounts ≥ $100
  * since cents become noise on summaries; show cents on smaller amounts.
@@ -8,12 +20,7 @@ export function formatCurrency(
 ): string {
   const showCents = options.showCents ?? amount < 100;
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: showCents ? 2 : 0,
-    maximumFractionDigits: showCents ? 2 : 0,
-  }).format(amount);
+  return (showCents ? WITH_CENTS : WHOLE_DOLLARS).format(amount);
 }
 
 /**

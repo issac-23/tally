@@ -64,6 +64,28 @@ describe("loadFinancialPicture", () => {
     expect(result.status).toBe("unavailable");
   });
 
+  it("starts every read at once instead of waiting for the profile", async () => {
+    const store = createFixtureStore({ scenario: "full" });
+    const { get } = store.profiles;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    store.profiles.get = async (id) => (await held, get(id));
+    const income = vi.spyOn(store.incomeSources, "list");
+    const recent = vi.spyOn(store.transactions, "listRecent");
+
+    const loading = loadFinancialPicture(store, USER_ID);
+    expect(income).toHaveBeenCalledTimes(1);
+    expect(recent).toHaveBeenCalledTimes(1);
+    release();
+    expect((await loading).status).toBe("ready");
+  });
+
+  it("still sends someone new to onboarding when the other reads fail", async () => {
+    const broken = createFixtureStore({ scenario: "unreadable" });
+    const store: Store = { ...broken, profiles: createFixtureStore({ scenario: "new" }).profiles };
+    expect((await loadFinancialPicture(store, USER_ID)).status).toBe("needs-onboarding");
+  });
+
   it("counts standing commitments however long ago they were logged", async () => {
     const picture = await ready("recurring");
     const labels = picture.commitments.commitments.map((c) => c.label);

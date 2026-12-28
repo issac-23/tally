@@ -15,23 +15,28 @@ import type { Store } from "./write";
 import { presetCategory, USER } from "@/lib/test-support";
 import { GENERIC_ERROR } from "@/lib/utils/errors";
 
+const row = (id: string, date: string, over: Record<string, unknown> = {}) => ({
+  id,
+  user_id: USER,
+  amount: 15,
+  description: null,
+  merchant: "Netflix",
+  category_id: "cat-fun",
+  date,
+  recurrence: "monthly",
+  created_at: `${date}T00:00:00Z`,
+  ...over,
+});
+
+const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
+const endsOnOrAfterDate = (data: MemoryData) =>
+  data.transactions.every((t) => !t.ends_on || t.ends_on >= t.date);
+
 function seed(): { store: Store; data: MemoryData } {
-  const tx = (id: string, date: string, over: Record<string, unknown> = {}) => ({
-    id,
-    user_id: USER,
-    amount: 15,
-    description: null,
-    merchant: "Netflix",
-    category_id: "cat-fun",
-    date,
-    recurrence: "monthly",
-    created_at: `${date}T00:00:00Z`,
-    ...over,
-  });
   const data: MemoryData = {
     profile: { id: USER, savings_balance: 1000, onboarded: true },
     categories: [presetCategory("cat-fun", "Fun"), presetCategory("cat-other", "Other")],
-    transactions: [tx("t1", "2026-09-01"), tx("t2", "2026-10-01"), tx("t3", "2026-11-01")],
+    transactions: [row("t1", "2026-09-01"), row("t2", "2026-10-01"), row("t3", "2026-11-01")],
     incomeSources: [],
   };
   return { store: createMemoryStore({ viewerId: USER, data }), data };
@@ -185,9 +190,6 @@ describe("editing the newest row of a series", () => {
 //   (transactions_ends_on_check), or the store refuses it
 describe("keeping a stop when the newest row changes", () => {
   const STOP = "2026-11-27";
-  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
-  const endsOnOrAfterDate = (data: MemoryData) =>
-    data.transactions.every((t) => !t.ends_on || t.ends_on >= t.date);
 
   it("carries the stop to the next row when the stopped newest row is deleted", async () => {
     const { store, data } = seed();
@@ -304,9 +306,6 @@ describe("keeping a stop when the newest row changes", () => {
 // - a carried end date must still be on or after its row's date
 describe("keeping a stop when a row is logged into a stopped series", () => {
   const STOP = "2026-11-27";
-  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
-  const endsOnOrAfterDate = (data: MemoryData) =>
-    data.transactions.every((t) => !t.ends_on || t.ends_on >= t.date);
   const log = (store: Store, date: string, recurrence = "monthly") =>
     createTransaction(store, USER, { ...fields("Netflix"), date, recurrence });
 
@@ -372,13 +371,6 @@ describe("keeping a stop when a row is logged into a stopped series", () => {
 // - carries the stop to a row moved into the series by category without a date change
 describe("keeping a stop when an edit makes a row join a stopped series", () => {
   const STOP = "2026-11-27";
-  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
-  const endsOnOrAfterDate = (data: MemoryData) =>
-    data.transactions.every((t) => !t.ends_on || t.ends_on >= t.date);
-  const row = (id: string, date: string, over: Record<string, unknown>) => ({
-    id, user_id: USER, amount: 15, description: null, merchant: "Netflix", category_id: "cat-fun",
-    date, recurrence: "monthly", created_at: `${date}T00:00:00Z`, ...over,
-  });
 
   async function joinsStopped(over: Record<string, unknown>) {
     const { store, data } = seed();
@@ -462,11 +454,6 @@ describe("keeping a stop when an edit makes a row join a stopped series", () => 
 // Guards: the last two tests passed before the fix too.
 describe("keeping a stop when an edit brings an end date into a series", () => {
   const STOP = "2026-11-27";
-  const ends = (data: MemoryData) => data.transactions.map((t) => [t.id, t.ends_on ?? null]);
-  const row = (id: string, date: string, over: Record<string, unknown>) => ({
-    id, user_id: USER, amount: 15, description: null, merchant: "Netflix", category_id: "cat-fun",
-    date, recurrence: "monthly", created_at: `${date}T00:00:00Z`, ...over,
-  });
 
   it("drops an end date left on an older row renamed alone into another series", async () => {
     const { store, data } = seed();

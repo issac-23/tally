@@ -108,12 +108,25 @@ export function windowStart(todayKey: string, days: number): string {
   return addDays(todayKey, -(days - 1));
 }
 
+// Shared, as in format.ts. In UTC, given UTC midnights, so they don't hold on
+// to the zone the browser was in when the page loaded.
+const SHORT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const LONG_MONTH = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** Intl throws on a date it can't read; the key itself is better than no page. */
+function writeOut(formatter: Intl.DateTimeFormat, key: string): string {
+  const date = new Date(key);
+  return Number.isNaN(date.getTime()) ? key : formatter.format(date);
+}
+
 /** A day key written out for a person, e.g. "May 15". */
-export function formatDayKey(
-  key: string,
-  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }
-): string {
-  return parseDayKey(key).toLocaleDateString("en-US", options);
+export function formatDayKey(key: string, options?: Intl.DateTimeFormatOptions): string {
+  return options ? parseDayKey(key).toLocaleDateString("en-US", options) : writeOut(SHORT_DAY, key);
+}
+
+/** A YYYY-MM month written out for a person, e.g. "May 2026". */
+export function formatMonthKey(key: string): string {
+  return writeOut(LONG_MONTH, key);
 }
 
 /** YYYY-MM for the month containing `date`, in `timeZone` if one is given. */

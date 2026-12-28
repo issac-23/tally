@@ -47,22 +47,7 @@
 /** Grepped by scripts/assert-no-fixtures.mjs. Do not remove or reword. */
 export const FIXTURE_BUILD_SENTINEL = "TALLY_DEV_FIXTURES_ACTIVE_SENTINEL";
 
-export type Scenario =
-  | "full"
-  | "empty"
-  | "new"
-  | "critical"
-  | "recurring"
-  | "overcommitted"
-  | "contractending"
-  | "long"
-  | "budgets"
-  | "error"
-  | "boom"
-  | "unreadable"
-  | "signedout";
-
-export const SCENARIOS: readonly Scenario[] = [
+export const SCENARIOS = [
   "full", // a healthy account with a month of history
   "empty", // onboarded, nothing logged yet
   "new", // not onboarded — lands on /onboarding
@@ -77,6 +62,8 @@ export const SCENARIOS: readonly Scenario[] = [
   "unreadable", // every read comes back as { error }, the way PostgREST reports one
   "signedout", // no session — lands on the landing page
 ] as const;
+
+export type Scenario = (typeof SCENARIOS)[number];
 
 import { mulberry32, presetRows } from "@/lib/store/presets";
 import {
